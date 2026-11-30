@@ -67,6 +67,7 @@ uniform float uPolvK;         /* 20/11 sera · dentro: quanto più forte il pulv
 uniform vec3 uScuro;          /* 16/11 sera · dentro: quanto più buia la stanza (ombre e mezzi toni; le luci restano) e quanto più scuro il pavimento; z (22/11): quanto i riflessi sul legno tengono il loro colore */
 uniform vec4 uFascioD;        /* 16/11 · i fasci di luce delle finestre (mascheraFasci): direzione x, y; z = ci sono; w = larghezza su altezza del foro */
 uniform vec3 uFascioC;        /* il colore della luce dei vetri */
+uniform float uVelo;          /* 30/11 · dentro: il velo di luce visibile nel fascio («velo» in fasci.ORA; 0 = solo polvere, come prima) */
 #endif
 uniform vec4 uU[24];          /* gli uccelli (js/uccelli.js): per ognuno (x, y, grandezza, ali) (inclinazione, chiarezza, tipo, -) */
 uniform float uNU;            /* quanti uccelli */
@@ -982,6 +983,11 @@ void main(){
         }
         /* 16/11 · nel fascio la luce nell'aria cresce e cala col respiro, e la polvere ci fa banchi che girano e scivolano */
         if (fasF > .01) col += fasF * lc * (.15 * uPolvK * (gVentoRG.x - .5) * 2. + .09 * luceF) * bello;
+        /* ⚠ 30/11 (Maurizio, finestrelle della taverna deserta: «non si vede vita … far entrare un fascio di luce da sinistra fino
+           al pavimento»): il fascio diventa luce nell'aria, un velo chiaro che si somma «a schermo» (non brucia i chiari),
+           respira con le nuvole e porta i banchi di polvere. Solo dove il file dei punti lo chiede («velo») */
+        if (fasF > .01 && uVelo > .001){ float vv = fasF * uVelo * bello * clamp(.8 + .9 * luceF + .5 * uPolvK * (gVentoRG.x - .5), 0., 1.6);
+          col = 1. - (1. - col) * (1. - clamp(vv * lc, 0., .9)); }
         /* ⚠ 15/11 (Maurizio: «aumenta un po' gli effetti particellari della luce che viene da fuori»): oltre ai banchi di
            polvere, i granelli: puntini che si accendono quando girano nella luce, ognuno col suo ritmo.
            ⚠ 16/11 («più viva»): anche nei fasci (prima solo nelle chiazze chiare), più fitti, tre strati (lontani fini,
@@ -1658,7 +1664,7 @@ class Vista {
     /* il programma principale: paesaggio, cielo, nebbia, lampo, luce */
     this.p = programma(VERT, FRAG, ['aPos']);
     this.fumoDati = new Float32Array(32); this.fumoForza = new Float32Array(8);
-    this.u = posizioni(this.p, ['uOcchio','uImg0b','uVmix','uImg0','uImg1','uDep0','uDep1','uMap','uCrop0','uCrop1','uCropD0','uCropD1','uUccelli','uCielo0','uCielo1','uCieloM0','uCieloM1','uCieloX','uFermo0','uFermo1','uHaFermo0','uHaFermo1','uRap0','uHaRap0','uVentoT','uAlberiM','uHaVento','uU','uNU','uUBox','uFumo','uFumoI','uNFumo','uFumoA','uFiamma','uFiammaS','uFiammaL','uNFiamma','uFiamT','uHaFiamT','uCamino','uNCamino','uParte','uNParte','uIns0','uIns1','uRiqBox','uRiqTile','uRiqSam','uRiqW','uRiqSam2','uRiqW2','uNebV','uNebG','uDentro','uFascioD','uFascioC','uFuoriK','uPolvK','uScuro','uChiar','uNotte','uOmbre','uMeteora','uMeteoraK','uMix','uHaImg','uHaDep0','uHaDep1','uMovimento0','uMovimento1',
+    this.u = posizioni(this.p, ['uOcchio','uImg0b','uVmix','uImg0','uImg1','uDep0','uDep1','uMap','uCrop0','uCrop1','uCropD0','uCropD1','uUccelli','uCielo0','uCielo1','uCieloM0','uCieloM1','uCieloX','uFermo0','uFermo1','uHaFermo0','uHaFermo1','uRap0','uHaRap0','uVentoT','uAlberiM','uHaVento','uU','uNU','uUBox','uFumo','uFumoI','uNFumo','uFumoA','uFiamma','uFiammaS','uFiammaL','uNFiamma','uFiamT','uHaFiamT','uCamino','uNCamino','uParte','uNParte','uIns0','uIns1','uRiqBox','uRiqTile','uRiqSam','uRiqW','uRiqSam2','uRiqW2','uNebV','uNebG','uDentro','uFascioD','uFascioC','uVelo','uFuoriK','uPolvK','uScuro','uChiar','uNotte','uOmbre','uMeteora','uMeteoraK','uMix','uHaImg','uHaDep0','uHaDep1','uMovimento0','uMovimento1',
       'uLato','uT','uTV','uRaf','uAspetto','uPix','uCoperto','uNebbia','uPioggia','uNeve','uTempesta','uVento','uLampo','uLampoX','uLampoS','uLampoB',
       'uNotteFinta','uLuce','uBuio','uQualita','uColNebbia','uMeteo','uSale','uFuori','uFuoriN','uVetri','uNVetri','uLuciM0','uLuciM1','uLuciW']);
     gl.useProgram(this.p);
@@ -1830,6 +1836,10 @@ class Vista {
       f.fasciVetri = fv0 && Array.isArray(fv0.vetri) ? fv0.vetri.filter(r => Array.isArray(r) && r.length === 4 && r[2] > r[0] && r[3] > r[1]).slice(0, 6) : null;
       /* 22/11 (Maurizio, taverna deserta: all'alba «la luce che entra da fuori … con colori molto più caldi»): il colore dei
          fasci si prende dai vetri; «col» [r, g, b] (0…1) nel file dei punti lo dice per quell'ora */
+      /* 30/11 · «velo» 0…1 (luce visibile nell'aria del fascio), «lungo» quanto arriva (in altezze del quadro, .75 come prima),
+         «cala» quanto piano si spegne andando (.55 come prima; più alto = più uniforme), «fino» dove finisce (y 0…1: il pavimento) */
+      const nv = (k, a, b) => fv0 && typeof fv0 === 'object' && isFinite(+fv0[k]) && fv0[k] != null ? Math.max(a, Math.min(b, +fv0[k])) : null;
+      f.fasciVelo = nv('velo', 0, 1) || 0; f.fasciOpz = {lungo: nv('lungo', .1, 2), cala: nv('cala', .2, 5), fino: nv('fino', 0, 1)};
       f.fasciCol = fv0 && Array.isArray(fv0.col) && fv0.col.length === 3 && fv0.col.every(v => isFinite(+v)) ? fv0.col.map(v => Math.max(0, Math.min(1, +v))) : null;
       /* 16/11 sera · quanto più buia la stanza («buio» per tutte le ore, «buioOre» {ora: …} per una sola; 0 … .8) e il
          pavimento più scuro («pavimentoOre» {ora: {k: quanto, poli: [[x, y], …] il suo contorno nell'immagine}}) */
@@ -1860,7 +1870,7 @@ class Vista {
       f.camini.forEach((q, i) => { const r = (co || j.camini || []).filter(q => +q.w > 0 && +q.h > 0)[i]; q.g = r && 'tlc'.includes(r.g) ? r.g : null; });
       const lo = ora && j.legnoOre && j.legnoOre[ora];
       f.legno = lo && typeof lo.maschera === 'string' ? {k: Math.max(0, Math.min(1, +lo.k || .8)), riflessi: Math.max(0, Math.min(1, +lo.riflessi || 0)), url: new URL(lo.maschera, String(url).split('#')[0]).href} : null;
-    } catch(e) { f.fumi = []; f.fuochi = []; f.fiamme = []; f.camini = []; f.parti = []; f.inserti = []; f.fasciAng = null; f.fasciCol = null; f.scuro = 0; f.fuoriK = 0; f.polvK = 1; f.pavimento = null; f.legno = null; f.luciDef = null; }
+    } catch(e) { f.fumi = []; f.fuochi = []; f.fiamme = []; f.camini = []; f.parti = []; f.inserti = []; f.fasciAng = null; f.fasciCol = null; f.fasciVelo = 0; f.fasciOpz = null; f.scuro = 0; f.fuoriK = 0; f.polvK = 1; f.pavimento = null; f.legno = null; f.luciDef = null; }
   }
   /* 9/11 · luci delle case (dall'immagine della notte) e prati delle lucciole (dalla profondità): js/vita.js.
      Le finestre accese si cercano una volta sola per immagine */
@@ -1955,7 +1965,7 @@ class Vista {
        che dentro non serve (255 = niente fascio: anche la maschera bianca di riserva vuol dire niente) */
     f.fascio = null; f.pavimentoOk = false;
     if (this.internoInArrivo && f.aTex && mA){
-      if (f.fasciAng != null) try { const fz = mascheraFasci(im, f.fasciAng, mA.width, mA.height, f.fasciVetri);
+      if (f.fasciAng != null) try { const fz = mascheraFasci(im, f.fasciAng, mA.width, mA.height, f.fasciVetri, f.fasciOpz);
         if (fz){ for (let i = 0; i < fz.a.length; i++) mA.data[i * 4 + 3] = 255 - fz.a[i]; if (f.fasciCol) fz.col = f.fasciCol; f.fascio = fz; } } catch(e) { f.fascio = null; }
       /* 16/11 sera · dentro il rosso (le chiome, che non ci sono) porta i legni e il pavimento da fare noce: il passaggio del
          vento lo passa al disegno. ⚠ Dalle 19:30 (Maurizio: «anche i legni più tipo noce, anche il parquet») i legni vengono
@@ -2331,6 +2341,7 @@ class Vista {
     /* 16/11 · i fasci di luce delle finestre (mascheraFasci); la larghezza del foro si mette foro per foro */
     const fasci = dentro === 1 && f0.fascio && !sp.has('fasci') ? f0.fascio : null;
     gl.uniform3fv(u.uFascioC, fasci ? fasci.col : [1, .96, .86]);
+    gl.uniform1f(u.uVelo, fasci && !sp.has('velo') ? (f0.fasciVelo || 0) : 0);   /* 30/11 */
     gl.uniform1f(u.uFuoriK, dentro === 1 && !sp.has('fuori') ? (f0.fuoriK || 0) : 0);   /* 20/11 */
     gl.uniform1f(u.uPolvK, dentro === 1 && !sp.has('polvere') ? (f0.polvK != null ? f0.polvK : 1) : 1);   /* 20/11 sera */
     gl.uniform3f(u.uScuro, dentro === 1 ? (f0.scuro || 0) : 0, dentro === 1 && f0.pavimentoOk ? (f0.legnoOk && f0.legno ? f0.legno.k : f0.pavimento ? f0.pavimento.k : 0) : 0, f0.legno ? f0.legno.riflessi : 0);   /* 16/11 sera */
@@ -2620,7 +2631,7 @@ function mascheraPoligono(poli, W, H){
   }
   return o;
 }
-function mascheraFasci(img, ang, W, H, vetri = null){
+function mascheraFasci(img, ang, W, H, vetri = null, opz = null){
   let src = img, sw = img.naturalWidth || img.width, sh = img.naturalHeight || img.height;
   while (sw > W * 4 && sh > H * 4){
     const m = document.createElement('canvas'); m.width = Math.round(sw / 2); m.height = Math.round(sh / 2);
@@ -2657,12 +2668,14 @@ function mascheraFasci(img, ang, W, H, vetri = null){
   for (const i of tenere){ Wv[i] = V[i]; cr += d[i * 4]; cg += d[i * 4 + 1]; cb += d[i * 4 + 2]; }
   const mx = Math.max(cr, cg, cb, 1), col = [cr / mx, cg / mx, cb / mx];
   /* il fascio: da ogni cella di vetro, un raggio nella direzione della luce (sparso sulle quattro celle vicine) */
-  const a = ang * Math.PI / 180, dx = Math.sin(a), dy = Math.cos(a), K = Math.round(H * .75), k0 = Math.round(H * .03), S = new Float32Array(N);
+  const o = opz || {}, a = ang * Math.PI / 180, dx = Math.sin(a), dy = Math.cos(a), K = Math.round(H * (o.lungo || .75)), k0 = Math.round(H * .03), S = new Float32Array(N);
+  const cala = o.cala || .55, fino = o.fino != null ? o.fino * H : null, unif = o.lungo != null || o.fino != null;   /* 30/11: fasci lunghi fino al pavimento */
   for (const i of tenere){
     const x0 = i % W, y0 = Math.floor(i / W), w0 = Wv[i];
     for (let k = k0; k < K; k++){
       const px = x0 + dx * k, py = y0 + dy * k; if (px < 0 || py < 0 || px >= W - 1 || py >= H - 1) break;
-      const ix = Math.floor(px), iy = Math.floor(py), fx = px - ix, fy = py - iy, e = w0 * Math.exp(-k / (K * .55)), j = iy * W + ix;
+      const fz = fino == null ? 1 : Math.max(0, Math.min(1, (fino - py) / (H * .04))); if (fz <= 0) break;   /* sul pavimento il fascio finisce, sfumato */
+      const ix = Math.floor(px), iy = Math.floor(py), fx = px - ix, fy = py - iy, e = w0 * fz * Math.exp(-k / (K * cala)), j = iy * W + ix;
       S[j] += e * (1 - fx) * (1 - fy); S[j + 1] += e * fx * (1 - fy); S[j + W] += e * (1 - fx) * fy; S[j + W + 1] += e * fx * fy;
     }
   }
@@ -2679,7 +2692,7 @@ function mascheraFasci(img, ang, W, H, vetri = null){
   if (vals.length < 20) return null;
   vals.sort((p, q) => p - q); const ref = vals[Math.floor(vals.length * .9)] || 1;
   const Wd = box(Wv, 1), F = new Float32Array(N), out = new Uint8Array(N); let tot = 0;
-  for (let i = 0; i < N; i++) F[i] = Math.min(1, Sb[i] / ref) * (.35 + .65 * ss(-.01, .05, Hz[i])) * (1 - Math.min(1, Wd[i] * 2));
+  for (let i = 0; i < N; i++) F[i] = Math.min(1, Sb[i] / ref) * (unif ? .75 + .25 * ss(-.01, .05, Hz[i]) : .35 + .65 * ss(-.01, .05, Hz[i])) * (1 - Math.min(1, Wd[i] * 2));   /* 30/11: i fasci lunghi passano anche dove non c'è un velo dipinto */
   const Fb = box(F, 1);   /* morbido: niente quadretti dove il velo dipinto va e viene */
   for (let i = 0; i < N; i++){ out[i] = Math.round(Fb[i] * 255); tot += Fb[i]; }
   return {a: out, dir: [dx, dy], col, area: Math.round(tot / N * 1000) / 10, vetri: tenere.length};
