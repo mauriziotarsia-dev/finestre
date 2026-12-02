@@ -1868,10 +1868,10 @@ class Vista {
       /* 19:30 · i legni (e il parquet) da fare noce: «legnoOre» {ora: {k: quanto, maschera: file accanto a questo}} */
       /* 16/11 sera · i video «inserto» (il gatto, i fuochi): «insertiOre» {ora: [{video: file accanto a questo, modo: 'riposo'|'continuo',
          tratti: [[da, a], …] (secondi nel video: i movimenti), attesa: [min, max] (secondi fermo fra un movimento e l'altro),
-         riquadri: [{box: [x0, y0, x1, y1] nell'immagine, tile: [u0, v0, u1, v1] nel video}]}]}, al massimo due video e quattro riquadri */
+         riquadri: [{box: [x0, y0, x1, y1] nell'immagine, tile: [u0, v0, u1, v1] nel video}]}]}, al massimo due video e quattro riquadri; 2/12: «velocita» (0,25…2, 1 = normale) */
       const io = ora && j.insertiOre && j.insertiOre[ora];
       f.inserti = (io || []).slice(0, 2).filter(q => q && typeof q.video === 'string' && Array.isArray(q.riquadri)).map(q => ({url: new URL(q.video, String(url).split('#')[0]).href,
-        modo: q.modo === 'continuo' ? 'continuo' : 'riposo', tratti: (q.tratti || []).filter(t => Array.isArray(t) && t[1] > t[0]), attesa: Array.isArray(q.attesa) ? q.attesa.map(Number) : [6, 20],
+        modo: q.modo === 'continuo' ? 'continuo' : 'riposo', velocita: Math.max(.25, Math.min(2, +q.velocita || 1)), tratti: (q.tratti || []).filter(t => Array.isArray(t) && t[1] > t[0]), attesa: Array.isArray(q.attesa) ? q.attesa.map(Number) : [6, 20],
         riquadri: q.riquadri.filter(r => r && Array.isArray(r.box) && r.box.length === 4).map(r => ({box: r.box.map(Number), tile: Array.isArray(r.tile) && r.tile.length === 4 ? r.tile.map(Number) : [0, 0, 1, 1], alfa: !!r.alfa, g: 'tlc'.includes(r.g) ? r.g : null, luce: !!r.luce, rapporto: !!r.rapporto}))}));
       /* 21/11 · gli interruttori (taverna deserta): «luciOre» {ora: {spento: file, luci: file, scuri: true|false}} accanto a
          questo; nelle fiamme e nei camini «g» dice il gruppo (t torce a muro, l lampadario, c camini e torce da terra) */
@@ -2096,8 +2096,11 @@ class Vista {
     f.inserti.forEach((q, j) => {
       const v = document.createElement('video'); v.crossOrigin = 'anonymous'; v.muted = v.defaultMuted = true; v.playsInline = true;
       v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.preload = 'auto'; v.loop = q.modo === 'continuo';
+      /* 2/12 sera (Maurizio: le fiamme delle torce «forse si muovono troppo», «calmarle di poco poco»): «velocita» nel file dei
+         punti rallenta (o accelera) il video dell'inserto; 1 = com'è */
+      v.defaultPlaybackRate = v.playbackRate = q.velocita || 1;
       const I = {q, v, tex: this.texture(), pronto: false, nuovo: true, attivo: -1, ultimo: -1, prossimo: performance.now() + 1000 * (3 + Math.random() * 6), fatti: 0};
-      v.addEventListener('loadeddata', () => { I.pronto = true; I.nuovo = true; if (q.modo === 'continuo') v.play().catch(() => {}); });
+      v.addEventListener('loadeddata', () => { I.pronto = true; I.nuovo = true; v.playbackRate = q.velocita || 1; if (q.modo === 'continuo') v.play().catch(() => {}); });
       v.addEventListener('seeked', () => { I.nuovo = true; });
       v.addEventListener('error', () => { I.errore = true; });
       nuovoFotogramma(v);   /* 19/11 sera: solo per annotare i buchi (lo stato); l'inserto si carica a ogni disegno */
