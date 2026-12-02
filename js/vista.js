@@ -94,10 +94,10 @@ uniform float uNFiamma;
 uniform sampler2D uFiamT;     /* 19/11 sera · le fiamme a metà risoluzione (FIAMME_FRAG): rg spostamento, b tremolio della luce, a corpo della fiamma */
 uniform float uHaFiamT;
 uniform sampler2D uIns0, uIns1;   /* 16/11 sera · i video «inserto» (il gatto, i fuochi): video corti messi in un riquadro dell'immagine */
-uniform vec4 uRiqBox[8];      /* fino a otto riquadri (21/11; prima quattro): dove stanno nell'immagine intera (x0, y0, x1, y1) */
-uniform vec4 uRiqTile[8];     /* da quale parte del loro video (u0, v0, u1, v1) */
-uniform vec4 uRiqW, uRiqW2;   /* 21/11 · quanto è acceso ogni riquadro (taverna deserta: il gruppo di luce del suo fuoco; 1 altrimenti) */
-uniform vec4 uRiqSam, uRiqSam2;   /* (i riquadri 5…8 in uRiqSam2; +4 = prende la luce della stanza: la gatta della taverna deserta) */
+uniform vec4 uRiqBox[12];     /* fino a dodici riquadri (2/12; prima otto, il 21/11 quattro): dove stanno nell'immagine intera (x0, y0, x1, y1) */
+uniform vec4 uRiqTile[12];     /* da quale parte del loro video (u0, v0, u1, v1) */
+uniform vec4 uRiqW, uRiqW2, uRiqW3;   /* 21/11 · quanto è acceso ogni riquadro (taverna deserta: il gruppo di luce del suo fuoco; 1 altrimenti) */
+uniform vec4 uRiqSam, uRiqSam2, uRiqSam3;   /* (i riquadri 5…8 in uRiqSam2, 9…12 in uRiqSam3; +4 = prende la luce della stanza: la gatta della taverna deserta) */
 vec3 gLuciAf = vec3(-1.);   /* 22/11 · la stanza sfumata (A sfumata, lineare) in questo punto, per gli inserti «rapporto» */
 vec3 gLuciRel;                /* 21/11 · quanto le luci accese cambiano questo punto rispetto al dipinto (taverna deserta; 1 altrimenti) */
 //         /* per ognuno: 0 = primo video, 1 = secondo, -1 = spento; +2 = col suo «alfa» nella metà di sotto del video */
@@ -541,6 +541,10 @@ vec3 paesaggio(sampler2D img, sampler2D imgB, float vk, sampler2D dep, vec4 crop
     c = riquadro(c, tiR, uRiqBox[2], uRiqTile[2], uRiqSam.z, uRiqW.z); c = riquadro(c, tiR, uRiqBox[3], uRiqTile[3], uRiqSam.w, uRiqW.w);
     c = riquadro(c, tiR, uRiqBox[4], uRiqTile[4], uRiqSam2.x, uRiqW2.x); c = riquadro(c, tiR, uRiqBox[5], uRiqTile[5], uRiqSam2.y, uRiqW2.y);
     c = riquadro(c, tiR, uRiqBox[6], uRiqTile[6], uRiqSam2.z, uRiqW2.z); c = riquadro(c, tiR, uRiqBox[7], uRiqTile[7], uRiqSam2.w, uRiqW2.w);
+    /* 2/12 (Maurizio: «le fiamme delle torce della tv fanno schifo e non assomigliano alle fiamme delle torce delle finestrelle»):
+       le torce del TV prendono le fiamme del video delle finestrelle, una per torcia: servono più di otto riquadri */
+    c = riquadro(c, tiR, uRiqBox[8], uRiqTile[8], uRiqSam3.x, uRiqW3.x); c = riquadro(c, tiR, uRiqBox[9], uRiqTile[9], uRiqSam3.y, uRiqW3.y);
+    c = riquadro(c, tiR, uRiqBox[10], uRiqTile[10], uRiqSam3.z, uRiqW3.z); c = riquadro(c, tiR, uRiqBox[11], uRiqTile[11], uRiqSam3.w, uRiqW3.w);
   }
   /* cielo che scorre: al posto del cielo dipinto, il panorama alla stessa scala dell'immagine, che si ripete
      ai lati e scorre all'infinito; verso l'orizzonte torna piano il cielo vero (la foschia sopra le colline) */
@@ -1664,7 +1668,7 @@ class Vista {
     /* il programma principale: paesaggio, cielo, nebbia, lampo, luce */
     this.p = programma(VERT, FRAG, ['aPos']);
     this.fumoDati = new Float32Array(32); this.fumoForza = new Float32Array(8);
-    this.u = posizioni(this.p, ['uOcchio','uImg0b','uVmix','uImg0','uImg1','uDep0','uDep1','uMap','uCrop0','uCrop1','uCropD0','uCropD1','uUccelli','uCielo0','uCielo1','uCieloM0','uCieloM1','uCieloX','uFermo0','uFermo1','uHaFermo0','uHaFermo1','uRap0','uHaRap0','uVentoT','uAlberiM','uHaVento','uU','uNU','uUBox','uFumo','uFumoI','uNFumo','uFumoA','uFiamma','uFiammaS','uFiammaL','uNFiamma','uFiamT','uHaFiamT','uCamino','uNCamino','uParte','uNParte','uIns0','uIns1','uRiqBox','uRiqTile','uRiqSam','uRiqW','uRiqSam2','uRiqW2','uNebV','uNebG','uDentro','uFascioD','uFascioC','uVelo','uFuoriK','uPolvK','uScuro','uChiar','uNotte','uOmbre','uMeteora','uMeteoraK','uMix','uHaImg','uHaDep0','uHaDep1','uMovimento0','uMovimento1',
+    this.u = posizioni(this.p, ['uOcchio','uImg0b','uVmix','uImg0','uImg1','uDep0','uDep1','uMap','uCrop0','uCrop1','uCropD0','uCropD1','uUccelli','uCielo0','uCielo1','uCieloM0','uCieloM1','uCieloX','uFermo0','uFermo1','uHaFermo0','uHaFermo1','uRap0','uHaRap0','uVentoT','uAlberiM','uHaVento','uU','uNU','uUBox','uFumo','uFumoI','uNFumo','uFumoA','uFiamma','uFiammaS','uFiammaL','uNFiamma','uFiamT','uHaFiamT','uCamino','uNCamino','uParte','uNParte','uIns0','uIns1','uRiqBox','uRiqTile','uRiqSam','uRiqW','uRiqSam2','uRiqW2','uRiqSam3','uRiqW3','uNebV','uNebG','uDentro','uFascioD','uFascioC','uVelo','uFuoriK','uPolvK','uScuro','uChiar','uNotte','uOmbre','uMeteora','uMeteoraK','uMix','uHaImg','uHaDep0','uHaDep1','uMovimento0','uMovimento1',
       'uLato','uT','uTV','uRaf','uAspetto','uPix','uCoperto','uNebbia','uPioggia','uNeve','uTempesta','uVento','uLampo','uLampoX','uLampoS','uLampoB',
       'uNotteFinta','uLuce','uBuio','uQualita','uColNebbia','uMeteo','uSale','uFuori','uFuoriN','uVetri','uNVetri','uLuciM0','uLuciM1','uLuciW']);
     gl.useProgram(this.p);
@@ -2474,13 +2478,14 @@ class Vista {
       }
       gl.uniform1f(u.uNParte, parti.length);
       /* 16/11 sera · i riquadri dei video «inserto» */
-      { const sam = [-1, -1, -1, -1, -1, -1, -1, -1], pesi = [1, 1, 1, 1, 1, 1, 1, 1], box = this.riqBox || (this.riqBox = new Float32Array(32)), tile = this.riqTile || (this.riqTile = new Float32Array(32)); let n = 0;
+      { const sam = new Array(12).fill(-1), pesi = new Array(12).fill(1), box = this.riqBox || (this.riqBox = new Float32Array(48)), tile = this.riqTile || (this.riqTile = new Float32Array(48)); let n = 0;
         if (haImg && f0.ok && s.movimento && !sp.has('inserti') && this.unita >= 16){
-          (f0.ins || []).forEach((I, j) => { if (!I || !I.ok || n >= 8) return; lega(14 + j, I.tex);
-            for (const r of I.q.riquadri){ if (n >= 8) break; box.set(r.box, n * 4); tile.set(r.tile, n * 4); pesi[n] = r.g && f0.lTex ? this.luciW[r.g] : 1; sam[n++] = j + (r.alfa ? 2 : 0) + (r.luce ? 4 : 0) + (r.rapporto ? 8 : 0); } });
+          (f0.ins || []).forEach((I, j) => { if (!I || !I.ok || n >= 12) return; lega(14 + j, I.tex);
+            for (const r of I.q.riquadri){ if (n >= 12) break; box.set(r.box, n * 4); tile.set(r.tile, n * 4); pesi[n] = r.g && f0.lTex ? this.luciW[r.g] : 1; sam[n++] = j + (r.alfa ? 2 : 0) + (r.luce ? 4 : 0) + (r.rapporto ? 8 : 0); } });
         }
         gl.uniform4fv(u.uRiqBox, box); gl.uniform4fv(u.uRiqTile, tile); gl.uniform4f(u.uRiqSam, sam[0], sam[1], sam[2], sam[3]); gl.uniform4f(u.uRiqW, pesi[0], pesi[1], pesi[2], pesi[3]);
-        gl.uniform4f(u.uRiqSam2, sam[4], sam[5], sam[6], sam[7]); gl.uniform4f(u.uRiqW2, pesi[4], pesi[5], pesi[6], pesi[7]); }
+        gl.uniform4f(u.uRiqSam2, sam[4], sam[5], sam[6], sam[7]); gl.uniform4f(u.uRiqW2, pesi[4], pesi[5], pesi[6], pesi[7]);
+        gl.uniform4f(u.uRiqSam3, sam[8], sam[9], sam[10], sam[11]); gl.uniform4f(u.uRiqW3, pesi[8], pesi[9], pesi[10], pesi[11]); }
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       /* 2b. luci delle case, falò e lucciole: piccoli bagliori sopra il paesaggio (js/vita.js) */
       if (vitaBagliori.length) this.disegnaBagliori(foro, s, vitaBagliori, f0, marg);
