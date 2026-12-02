@@ -9,7 +9,7 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp
 const leggi = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch(e) { return d; } };
 const scrivi = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) {} };
 const euro = n => (n < .1 ? n.toFixed(3) : n.toFixed(2)).replace('.', ',') + ' $';
-const VERSIONE = '6.93';
+const VERSIONE = '6.94';
 /* 8/11 · l'app si aggiorna da sola (Maurizio: «vedo ancora il quadrato con la doppia finestra»: sul telefono restava la
    versione vecchia anche dopo averla chiusa). Quando torna in primo piano, e ogni 10 minuti, chiede al server quale
    app.js c'è adesso; se è un'altra, ricarica (mai mentre un lavoro AI è in corso) */
@@ -667,6 +667,7 @@ function disegnaFinestre(){
         <button class="btn" data-fai="lampo">${icona('fulmine', 20)}<span>Lampo</span></button>
         <button class="btn" data-fai="apriScheda" data-v="paesaggi">${icona('quadro', 20)}<span>Paesaggi</span></button>
       </div>
+      <button class="riga-lavori" data-fai="apriLavori" id="rigaLavori" hidden>${icona('pennello', 20)}<span><b>Lavori AI</b><small id="rigaLavoriDice">—</small></span>${icona('destra', 18)}</button>
       <div class="sezione">${titolo('orologio', 'Ora')}<div class="pads c5" id="sceltaOra">${ORE.map(([v, , t]) => pad('ora', v, v, t, false, 40)).join('')}</div></div>
       <div class="sezione" id="sezLuci" hidden>${titolo('fiamma', 'Luci della taverna')}<div class="pads c4" id="sceltaLuci">${LUCI_TAVERNA.map(([v, med, t]) => pad('luceTaverna', v, med, t, false, 38)).join('')}</div>
         <p class="nota" style="margin-top:6px">Basse: camini e torce da terra · Medie: torce a muro · Alte: lampadario. Con gli scuri chiusi l'ora non conta.</p></div>
@@ -1301,13 +1302,14 @@ function disegnaLavoro(){
 }
 async function conLavoro(nome, fn){
   if (lavoro && !lavoro.finito){ avviso('C\'è già un lavoro in corso: aspetta che finisca.', true); return; }
-  lavoro = {nome, passi:[], anteprime:{}, av:null, errore:null, fatto:false, finito:false, p:null, inizio: Date.now()};
+  lavoro = {nome, passi:[], anteprime:{}, av:null, errore:null, fatto:false, finito:false, p:null, inizio: Date.now(),
+    chiave: richiestaUltima ? richiestaUltima.chiave : null, titolo: richiestaUltima ? richiestaUltima.titolo || null : null};   /* 2/12: la richiesta di questo lavoro (non quella arrivata dopo) */
   disegnaLavoro();
   { const el = $('#lavoroFoglio') || $('#lavoroCrea'); if (el) setTimeout(() => el.scrollIntoView({behavior: 'smooth', block: 'center'}), 50); }
   let blocco = null; try { blocco = await navigator.wakeLock?.request('screen'); } catch(e) {}
   try { await fn(lavoro); lavoro.fatto = true; }
   catch(e) { lavoro.errore = e.message; segnala(e); }
-  finally { lavoro.finito = true; lavoro.av = null; try { blocco && blocco.release(); } catch(e) {} disegnaLavoro(); if (LAVORATORE) rapportoLavoro(); setTimeout(profonditaInSottofondo, 3000); }
+  finally { lavoro.finito = true; lavoro.fine = Date.now(); lavoro.av = null; try { blocco && blocco.release(); } catch(e) {} disegnaLavoro(); rapportoLavoro(); setTimeout(profonditaInSottofondo, 3000); }
 }
 const misuraDi = async blob => { const b = await createImageBitmap(blob), largo = b.width / b.height > 1.2;
   return {w:b.width, h:b.height, largo, openai: largo ? 'tv' : Math.abs(b.width / b.height - .4) < .03 ? '832x2080' : '1024x1536'}; };
@@ -1544,17 +1546,58 @@ async function costoAggiorna(p, stretta){
   if (mv) e += mv.euroSecondo * secondiGiro() * (2 * ORE_ANIMATE.length - tvFatti - finFatti);
   return e;
 }
+/* 2/12 · (Maurizio: «va sistemata questa cosa che il telefono poi mi ripropone richieste vecchie. Ed anche che da telefono non
+   è chiaro dove siamo sui lavori dell'AI. Ci vorrebbe una sezioncina con aggiornamenti real time e che permangono»):
+   · lavoro-telefono.json lo scrive solo chi lavora davvero (la Ally, o il telefono quando fa lui il lavoro): i messaggi del
+     telefono fermo («in attesa di Fai le bozze») vanno in telefono-attesa.json e non coprono più quello che fa la Ally;
+   · ogni lavoro vero finisce anche in lavori-storia.json (gli ultimi 40, con passi, costo, esito): la sezione «Lavori AI»
+     del telefono lo legge e lo tiene aggiornato ogni 5 s, e resta anche dopo;
+   · una richiesta di Claude già lavorata (la sua chiave è nella storia) il telefono non la ripropone più. */
+const costiRichiesta = {};
 function rapportoLavoro(extra = {}){
   const L = lavoro || {};
-  const st = Object.assign({quando: new Date().toISOString(), chi: LAVORATORE ? 'ally' : 'telefono', chiave: richiestaUltima ? richiestaUltima.chiave : null, titolo: richiestaUltima ? richiestaUltima.titolo || null : null, inizio: L.inizio ? new Date(L.inizio).toISOString() : null, av: L.av != null ? Math.round(L.av) : null, lavoro: L.nome || null, paesaggio: L.p ? L.p.nome : null, finito: !!L.finito, errore: L.errore || null,
+  if (extra.costo != null && richiestaUltima && richiestaUltima.chiave) costiRichiesta[richiestaUltima.chiave] = extra.costo;
+  const vero = !!(L.nome && (!L.finito || Date.now() - (L.fine || 0) < 120e3));
+  const st = Object.assign({quando: new Date().toISOString(), chi: LAVORATORE ? 'ally' : 'telefono', chiave: vero && L.chiave ? L.chiave : richiestaUltima ? richiestaUltima.chiave : null, titolo: vero && L.chiave ? L.titolo : richiestaUltima ? richiestaUltima.titolo || null : null, inizio: L.inizio ? new Date(L.inizio).toISOString() : null, av: L.av != null ? Math.round(L.av) : null, lavoro: L.nome || null, paesaggio: L.p ? L.p.nome : null, finito: !!L.finito, errore: L.errore || null,
     passi: (L.passi || []).map(x => x.cls + ' · ' + x.testo)}, extra);
-  fetch(SUPABASE_URL + '/storage/v1/object/dmaster-media/finestre/banco/lavoro-telefono.json', {method: 'POST',
+  const file = LAVORATORE || vero ? 'lavoro-telefono.json' : 'telefono-attesa.json';
+  fetch(SUPABASE_URL + '/storage/v1/object/dmaster-media/finestre/banco/' + file, {method: 'POST',
     headers: {apikey: SUPABASE_CHIAVE_PUBBLICA, Authorization: 'Bearer ' + SUPABASE_CHIAVE_PUBBLICA, 'Content-Type': 'image/png', 'x-upsert': 'true'}, body: JSON.stringify(st)}).catch(() => {});
+  if (vero && st.inizio) Storia.aggiorna(Object.assign({}, st, {chiave: L.chiave || st.chiave, titolo: L.titolo || st.titolo, costo: extra.costo != null ? extra.costo : costiRichiesta[L.chiave] != null ? costiRichiesta[L.chiave] : null}));
 }
+const Storia = (() => {
+  const AUT = SUPABASE_URL + '/storage/v1/object/authenticated/dmaster-media/finestre/banco/', SCR = SUPABASE_URL + '/storage/v1/object/dmaster-media/finestre/banco/';
+  const H = {apikey: SUPABASE_CHIAVE_PUBBLICA, Authorization: 'Bearer ' + SUPABASE_CHIAVE_PUBBLICA};
+  const leggiF = async n => { try { const r = await fetch(AUT + n + '?t=' + Date.now(), {cache: 'no-store', headers: H}); return r.ok ? await r.json() : null; } catch(e) { return null; } };
+  let attesa = null, timer = null, ultima = 0;
+  function aggiorna(st){
+    attesa = st; if (timer) return;
+    timer = setTimeout(scrivi, st.finito ? 0 : Math.max(0, 8000 - (Date.now() - ultima)));
+  }
+  async function scrivi(){
+    timer = null; const st = attesa; attesa = null; if (!st) return; ultima = Date.now();
+    const j = await leggiF('lavori-storia.json'), L = j && Array.isArray(j.lavori) ? j.lavori : [];
+    const id = st.chi + '|' + st.inizio;
+    const v = {id, chi: st.chi, chiave: st.chiave || null, titolo: st.titolo || null, lavoro: st.lavoro, inizio: st.inizio, quando: st.quando, finito: !!st.finito,
+      errore: st.errore || null, av: st.av, passi: (st.passi || []).slice(-60), messaggio: st.messaggio || null};
+    if (st.costo != null) v.costo = st.costo;
+    const k = L.findIndex(x => x && x.id === id); if (k >= 0) L[k] = Object.assign({}, L[k], v); else L.unshift(v);
+    L.sort((a, b) => Date.parse(b.inizio) - Date.parse(a.inizio));
+    try { await fetch(SCR + 'lavori-storia.json', {method: 'POST', headers: Object.assign({'Content-Type': 'image/png', 'x-upsert': 'true'}, H), body: JSON.stringify({lavori: L.slice(0, 40)})}); } catch(e) {}
+    if (attesa && !timer) aggiorna(attesa);
+  }
+  async function leggi(){ const j = await leggiF('lavori-storia.json'); return j && Array.isArray(j.lavori) ? j.lavori : []; }
+  /* una richiesta di Claude è già stata lavorata (o la si sta lavorando) se la sua chiave è nella storia */
+  async function giaFatta(chiave){ if (!chiave) return false; return (await leggi()).some(x => x && x.chiave === chiave); }
+  return {aggiorna, leggi, leggiF, giaFatta};
+})();
 /* la stessa richiesta si legge anche dalla rete all'apertura dell'app (se il telefono era chiuso quando Claude l'ha mandata) */
-async function richiestaInRete(){
+async function richiestaInRete(forza){
   try { const r = await fetch(SUPABASE_URL + '/storage/v1/object/public/dmaster-media/finestre/banco/richiesta-telefono.json?t=' + Date.now(), {cache: 'no-store'});
-    if (!r.ok) return; const j = await r.json(); if (j) richiestaUltima = Object.values(j).find(x => x && x.chiave) || null; if (!j || foglioAperto === 'aggiorna' || foglioAperto === 'rifaiAnim' || foglioAperto === 'creaRichiesta' || foglioAperto === 'bozze' || foglioAperto === 'rifaiOre' || (lavoro && !lavoro.finito)) return;
+    if (!r.ok) return; const j = await r.json(); if (j) richiestaUltima = Object.values(j).find(x => x && x.chiave) || null; if (forza === true && j){ chiudiFoglio(); }
+    else if (!j || foglioAperto === 'aggiorna' || foglioAperto === 'rifaiAnim' || foglioAperto === 'creaRichiesta' || foglioAperto === 'bozze' || foglioAperto === 'rifaiOre' || foglioAperto === 'lavori' || (lavoro && !lavoro.finito)) return;
+    /* 2/12 · sul telefono, una richiesta già lavorata (sulla Ally o qui) non si ripropone: com'è andata si vede in «Lavori AI» */
+    if (forza !== true && !LAVORATORE && richiestaUltima && await Storia.giaFatta(richiestaUltima.chiave)) return;
     if (j.bozze2 || j.bozze) chiediBozze(j.bozze2 || j.bozze); else if (j.crea) chiediCrea(j.crea); else if (j.rifaiOre8 || j.rifaiOre7 || j.rifaiOre6 || j.rifaiOre5 || j.rifaiOre4 || j.rifaiOre3 || j.rifaiOre2 || j.rifaiOre) chiediRifaiOre(j.rifaiOre8 || j.rifaiOre7 || j.rifaiOre6 || j.rifaiOre5 || j.rifaiOre4 || j.rifaiOre3 || j.rifaiOre2 || j.rifaiOre); else if (j.rifaiAnim) chiediRifaiAnim(j.rifaiAnim); else if (j.clip) chiediClip(j.clip); else if (j.aggiornaVecchi) chiediAggiornaVecchi(j.aggiornaVecchi); } catch(e) {}
 }
 /* 13/11 · un paesaggio nuovo chiesto da Claude (la taverna): il foglio col costo, e Avvia sul telefono */
@@ -2896,6 +2939,7 @@ const AZIONI = {
     avviso(NOME_SCHERMO(l) + ': ' + (modo === 'cartella' ? 'video nella cartella del computer' : modo === 'browser' ? 'video nella memoria del browser' : 'scarica ogni volta'));
     disegnaImpostazioni(); setTimeout(() => { if (canale.pronto) canale.manda('chi'); }, 4000); },
   chiudiProblema: () => risolto(),
+  apriLavori: () => LavoriAI.apri(), apriRichiesta: () => richiestaInRete(true), lavoroPassi: v => LavoriAI.passi(v),
   bardTempo: () => { const t = Object.assign({acceso: true, volume: .6}, bardStato.tempo); if (mandaBard({tempo: Object.assign(t, {acceso: !t.acceso})})){ aggiornaBard(); avviso(t.acceso ? 'Suoni del tempo accesi' : 'Suoni del tempo spenti'); } },
   bardSott: v => { const x = bardDi('sottofondo').find(y => y.id === v); if (mandaBard({sottofondo: bardStato.sottofondo && bardStato.sottofondo.id === v ? null : voceBard(x)})) disegnaBard(); },
   bardPlay: () => { const m = Object.assign({i: 0, casuale: false}, bardStato.musica || {}); m.acceso = !m.acceso; m.brani = bardDi('musica').map(voceBard); if (mandaBard({musica: m})) disegnaBard(); },
@@ -3436,11 +3480,11 @@ const MonitorAlly = (() => {
   function disegna(st, s){
     if (!el){ el = document.createElement('div'); el.id = 'statoAlly'; el.setAttribute('role', 'status');
       el.style.cssText = 'position:fixed;left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));top:calc(env(safe-area-inset-top) + 8px);z-index:60;border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.45);max-height:60vh;overflow:auto;cursor:pointer';
-      el.addEventListener('click', e => { if (e.target.closest('[data-chiudi-ally]')){ nascosto = ultimo || ''; scrivi('atm-ally-nascosto', nascosto); el.hidden = true; return; } aperto = !aperto; giro(); });
+      el.addEventListener('click', e => { if (e.target.closest('[data-chiudi-ally]')){ nascosto = ultimo || ''; scrivi('atm-ally-nascosto', nascosto); el.hidden = true; return; } el.hidden = true; LavoriAI.apri(); });   /* 2/12: un tocco apre «Lavori AI» */
       document.body.appendChild(el); }
     const id = st ? (st.chiave || '') + '|' + (st.inizio || st.lavoro || '') : '';
     const recente = st && st.chi === 'ally' && st.lavoro && (!st.finito || Date.now() - Date.parse(st.quando) < 2 * 3600e3);
-    if (!recente || id === nascosto){ el.hidden = true; return; }
+    if (!recente || id === nascosto || foglioAperto === 'lavori'){ el.hidden = true; return; }
     ultimo = id; el.hidden = false;
     /* il battito della Ally sa se il lavoro è finito anche quando l'ultimo rapporto non l'ha detto */
     if (!st.finito && s && s.lavoro && s.lavoro.nome === st.lavoro && s.lavoro.finito && Date.parse(s.quando) >= Date.parse(st.quando)){ st = Object.assign({}, st, {finito: true, errore: st.errore || s.lavoro.errore, quando: s.quando}); }
@@ -3457,7 +3501,7 @@ const MonitorAlly = (() => {
       <b>${esc(stato)}</b><small>${esc(st.titolo || st.lavoro || '')}${durata ? ' · ' + (st.finito ? 'in ' : 'da ') + durata : ''}</small>
       ${st.errore ? `<small style="color:var(--rosso,#e07a6a)">${esc(st.errore)}</small>` : !st.finito && ora ? `<small>Adesso: ${t(ora)}</small>` : ''}
       ${!st.finito && st.av != null ? `<div class="barra-av" style="margin-top:8px"><i style="width:${st.av}%"></i></div>` : ''}
-      ${aperto ? `<ul class="passi" style="margin-top:8px">${passi.map(p => { const c = p.split(' · ')[0]; return `<li class="${esc(c)}">${icona(c === 'fatto' ? 'spunta' : c === 'errore' ? 'chiudi' : c === 'ora' ? 'ricarica' : 'orologio', 16)}<span>${t(p)}</span></li>`; }).join('')}</ul>` : `<small style="opacity:.7">Tocca per vedere tutti i passi</small>`}
+      ${false ? `<ul class="passi" style="margin-top:8px">${passi.map(p => { const c = p.split(' · ')[0]; return `<li class="${esc(c)}">${icona(c === 'fatto' ? 'spunta' : c === 'errore' ? 'chiudi' : c === 'ora' ? 'ricarica' : 'orologio', 16)}<span>${t(p)}</span></li>`; }).join('')}</ul>` : `<small style="opacity:.7">Tocca per vedere tutti i lavori AI</small>`}
       </span><button class="btn" data-chiudi-ally aria-label="Nascondi" style="flex:none;padding:4px 8px;min-height:0">${icona('chiudi', 16)}</button></div>`;
   }
   async function giro(){ const [st, s] = await Promise.all([leggiP('lavoro-telefono.json'), leggiP('ally-lavoratore.json')]); disegna(st, s); }
@@ -3465,6 +3509,80 @@ const MonitorAlly = (() => {
   return {parti, giro};
 })();
 MonitorAlly.parti();
+
+/* ═══ 2/12 · LAVORI AI (Maurizio: «da telefono non è chiaro dove siamo sui lavori dell'AI. Ci vorrebbe una sezioncina con
+   aggiornamenti real time e che permangono»). Una riga in Illusionist apre il foglio: la richiesta di Claude che aspetta il tuo
+   tocco, e poi tutti i lavori (gli ultimi 40) dalla storia, ognuno con stato, chi lo fa, quando, quanto è durato, quanto è
+   costato, il passo di adesso e, toccandolo, tutti i passi. Mentre il foglio è aperto si aggiorna ogni 5 s; la riga ogni 30 s. */
+const LavoriAI = (() => {
+  let timer = null, aperti = new Set(), ultimi = null;
+  const quando = iso => { const d = new Date(iso), oggi = new Date(); const h = d.toLocaleTimeString('it-IT', {hour: '2-digit', minute: '2-digit'});
+    return d.toDateString() === oggi.toDateString() ? 'oggi ' + h : d.toLocaleDateString('it-IT', {day: 'numeric', month: 'short'}) + ' ' + h; };
+  const durata = ms => { const m = Math.round(ms / 60e3); return m < 1 ? 'meno di un minuto' : m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min'; };
+  const NOMI = {bozze: 'Bozze', crea: 'Paesaggio nuovo', rifaiOre: 'Rifaccio delle ore', clip: 'Animazioni', anima: 'Animazioni', aggiorna: 'Aggiorno i paesaggi'};
+  async function dati(){
+    const [L, st, s, rq] = await Promise.all([Storia.leggi(), Storia.leggiF('lavoro-telefono.json'), Storia.leggiF('ally-lavoratore.json'), Storia.leggiF('richiesta-telefono.json')]);
+    /* il rapporto di adesso è più fresco della storia (che si scrive ogni 8 s) */
+    if (st && st.lavoro && st.inizio){ const id = st.chi + '|' + st.inizio, k = L.findIndex(x => x.id === id);
+      const v = {id, chi: st.chi, chiave: st.chiave, titolo: st.titolo, lavoro: st.lavoro, inizio: st.inizio, quando: st.quando, finito: !!st.finito, errore: st.errore, av: st.av, passi: st.passi || []};
+      if (k < 0) L.unshift(v); else if (Date.parse(st.quando) > Date.parse(L[k].quando || 0)) L[k] = Object.assign({}, L[k], v); }
+    /* il battito della Ally sa se il lavoro è finito anche quando l'ultimo rapporto non l'ha detto */
+    const v0 = L.find(x => x.chi === 'ally' && !x.finito);
+    if (v0 && s && s.lavoro && s.lavoro.nome === v0.lavoro && s.lavoro.finito && Date.parse(s.quando) >= Date.parse(v0.quando)) Object.assign(v0, {finito: true, errore: v0.errore || s.lavoro.errore, quando: s.quando});
+    const r = rq ? Object.values(rq).find(x => x && x.chiave) : null;
+    const attesa = r && !L.some(x => x.chiave === r.chiave) ? r : null;
+    return {L, s, attesa};
+  }
+  function riga(x, s){
+    const vivo = s && Date.now() - Date.parse(s.quando) < 3 * 60e3, tace = Date.now() - Date.parse(x.quando || x.inizio);
+    const passi = x.passi || [], ora = passi.filter(p => p.startsWith('ora ')).pop(), errori = passi.filter(p => p.startsWith('errore '));
+    const fermo = !x.finito && (x.chi === 'ally' ? !vivo || tace > 4 * 60e3 : tace > 4 * 60e3);
+    const [stato, ic, col] = x.errore ? ['Errore', 'chiudi', 'var(--no)'] : x.finito ? [errori.length ? 'Finito, con ' + errori.length + ' passi non riusciti' : 'Finito', 'spunta', 'var(--ok)']
+      : fermo ? ['Fermo: nessuna notizia da ' + durata(tace), 'orologio', 'var(--no)'] : ['In corso', 'ricarica', 'var(--oro)'];
+    const t = p => esc(String(p).replace(/^\w+ · /, ''));
+    const fine = x.finito ? Date.parse(x.quando) : Date.now();
+    const sotto = [x.chi === 'ally' ? 'sulla Ally' : 'sul telefono', 'partito ' + quando(x.inizio), (x.finito ? 'durato ' : 'da ') + durata(fine - Date.parse(x.inizio)), x.costo != null ? '≈ ' + euro(x.costo) : ''].filter(Boolean).join(' · ');
+    const ultimo = !x.finito && ora ? 'Adesso: ' + t(ora) : x.errore ? x.errore : passi.length ? t(passi[passi.length - 1]) : '';
+    const apri = aperti.has(x.id);
+    return `<li style="display:block;padding:10px 0;border-bottom:1px solid var(--bordo)">
+      <button data-fai="lavoroPassi" data-v="${esc(x.id)}" style="all:unset;display:flex;gap:10px;align-items:flex-start;width:100%;cursor:pointer">
+        <span style="color:${col};flex:none;margin-top:2px">${icona(ic, 20)}</span>
+        <span style="display:flex;flex-direction:column;min-width:0;flex:1"><b>${esc(x.titolo || NOMI[x.lavoro] || x.lavoro || 'Lavoro')}</b>
+          <small style="color:${col}">${esc(stato)}</small><small>${esc(sotto)}</small>${ultimo ? `<small style="opacity:.8">${ultimo}</small>` : ''}
+          ${!x.finito && !fermo && x.av != null ? `<div class="barra-av" style="margin-top:6px"><i style="width:${x.av}%"></i></div>` : ''}</span>
+        <span style="flex:none;opacity:.6">${icona(apri ? 'giu' : 'destra', 16)}</span></button>
+      ${apri ? `<ul class="passi" style="margin:8px 0 0 30px">${passi.length ? passi.map(p => { const c = p.split(' · ')[0]; return `<li class="${esc(c)}">${icona(c === 'fatto' ? 'spunta' : c === 'errore' ? 'chiudi' : c === 'ora' ? 'ricarica' : 'orologio', 16)}<span>${t(p)}</span></li>`; }).join('') : '<li>Nessun passo registrato</li>'}</ul>` : ''}
+    </li>`;
+  }
+  function html(d){
+    const {L, s, attesa} = d, vivo = s && Date.now() - Date.parse(s.quando) < 3 * 60e3;
+    return `<h3 class="foglio-titolo">Lavori AI</h3>
+      <p class="nota" style="margin-top:0">${vivo ? 'La Ally è accesa e pronta' + (s.lavoro && !s.lavoro.finito ? ', sta lavorando' : '') : 'La Ally non risponde' + (s ? ' da ' + durata(Date.now() - Date.parse(s.quando)) : '')}. Questa pagina si aggiorna da sola e i lavori restano qui anche dopo.</p>
+      ${attesa ? `<div class="in-corso">${icona('orologio', 20)}<span style="flex:1"><b>Aspetta il tuo tocco</b><small>${esc(attesa.titolo || 'Richiesta di Claude')}</small>
+        <button class="btn oro" data-fai="apriRichiesta" style="margin-top:8px">${icona('destra', 18)}Apri</button></span></div>` : ''}
+      ${L.length ? `<ul style="list-style:none;margin:0;padding:0">${L.map(x => riga(x, s)).join('')}</ul>` : '<p class="nota">Nessun lavoro ancora.</p>'}`;
+  }
+  async function giro(){
+    if (foglioAperto !== 'lavori'){ clearInterval(timer); timer = null; return; }
+    const d = await dati(); ultimi = d; if (foglioAperto !== 'lavori') return;
+    const el = $('#foglioDentro'), y = el.scrollTop; el.innerHTML = html(d); el.scrollTop = y; aggiornaRiga(d);
+  }
+  async function apri(){
+    apriFoglio('<h3 class="foglio-titolo">Lavori AI</h3><p class="nota">Leggo…</p>'); foglioAperto = 'lavori';
+    await giro(); clearInterval(timer); timer = setInterval(() => { if (!document.hidden) giro(); }, 5000);
+  }
+  function passi(id){ aperti.has(id) ? aperti.delete(id) : aperti.add(id); if (ultimi && foglioAperto === 'lavori'){ const el = $('#foglioDentro'), y = el.scrollTop; el.innerHTML = html(ultimi); el.scrollTop = y; } }
+  function aggiornaRiga(d){
+    const b = $('#rigaLavori'), t = $('#rigaLavoriDice'); if (!b || !t) return;
+    b.hidden = false;
+    const x = d.L[0];
+    t.textContent = d.attesa ? 'Da avviare: ' + (d.attesa.titolo || 'richiesta di Claude')
+      : !x ? 'Nessun lavoro ancora' : (x.titolo || NOMI[x.lavoro] || x.lavoro) + ' · ' + (x.errore ? 'errore' : x.finito ? 'finito ' + quando(x.quando) : 'in corso');
+  }
+  async function riga0(){ if (LAVORATORE) return; try { const d = await dati(); ultimi = d; aggiornaRiga(d); } catch(e) {} }
+  if (!LAVORATORE){ setTimeout(riga0, 2000); setInterval(() => { if (!document.hidden && foglioAperto !== 'lavori') riga0(); }, 30e3); document.addEventListener('visibilitychange', () => { if (!document.hidden) riga0(); }); }
+  return {apri, passi, giro};
+})();
 
 /* via */
 avviaAccesso().finally(() => { if (libreriaStato === 'da caricare') caricaLibreria(); });

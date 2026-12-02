@@ -146,6 +146,10 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
 .vivo .anteprima{flex:0 0 40%;margin:0}
 .vivo .rapide{flex:1;display:flex;flex-direction:column;gap:8px;min-width:0}
 .rapide .btn{justify-content:flex-start;min-height:52px}
+/* 2/12 · la riga «Lavori AI» in Illusionist: apre il foglio coi lavori dell'AI */
+.riga-lavori{display:flex;align-items:center;gap:12px;width:100%;margin:10px 0 4px;padding:12px 14px;border:1px solid var(--bordo);border-radius:10px;background:var(--incasso);color:var(--testo);text-align:left;cursor:pointer;font:inherit}
+.riga-lavori>span{display:flex;flex-direction:column;flex:1;min-width:0} .riga-lavori small{color:var(--tenue);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.riga-lavori>.ic:first-child{color:var(--oro)}
 .rapide .btn small{margin-left:auto;font:italic 500 14px var(--libro);text-transform:none;letter-spacing:0;color:var(--tenue)}
 
 /* griglia dei paesaggi */
@@ -481,6 +485,6 @@ body.si-aperto{overflow:hidden}
 <script src="../js/foto-online.js?v=2.1.0"></script>
 <script src="../js/profondita.js?v=2.1.0"></script>
 <script src="../js/bard.js?v=9"></script>
-<script src="app.js?v=6.93"></script>
+<script src="app.js?v=6.94"></script>
 </body>
 </html>
