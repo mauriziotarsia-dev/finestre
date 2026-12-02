@@ -11,7 +11,7 @@
      {rev, dove, tempo:{acceso, volume}, registrazioni:{pioggia:url…}, sottofondo:{id,url,titolo}|null, volSottofondo,
       musica:{brani:[{id,url,titolo}], i, casuale, acceso}|null, volMusica, volEffetti}
    ═══════════════════════════════════════════════════════════════════════════ */
-const BARD_PRED = {rev:0, dove:'stanza', tempo:{acceso:true, volume:.6}, registrazioni:{}, sottofondo:null, volSottofondo:.6,
+const BARD_PRED = {rev:0, dove:'stanza', audio:true, tempo:{acceso:true, volume:.6}, registrazioni:{}, sottofondo:null, volSottofondo:.6,
   musica:null, volMusica:.5, volEffetti:.8, vita:{acceso:true, volume:.55}, suoniVita:{}};
 
 /* ═══ 13/11 · I SUONI DEL PAESAGGIO (Maurizio: «abbiamo sviluppato pesantemente Illusionist, mentre Bard è primordiale»)
@@ -218,7 +218,7 @@ class LettoreBard {
   }
   /** da chiamare a un tocco (sul telefono il browser non fa suonare prima) */
   sblocca(){ const x = this._ctx(); if (x && this.el) this.el.play && this.qui && !this.muto && this.stato.musica && this.stato.musica.acceso && this.el.play().catch(() => {}); return x ? x.state : 'nessuno'; }
-  get attivo(){ return this.qui && !this.muto; }
+  get attivo(){ return this.qui && !this.muto && this.stato.audio !== false; }   /* 2/12: «audio» = il tasto Suoni di Illusionist */
   async _carica(chiave, url){
     if (this.buffer.has(chiave)) return this.buffer.get(chiave);
     const p = (async () => {
