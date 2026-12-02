@@ -115,7 +115,11 @@ function bardVitaAdesso(sc, ora){
       const deserta = /\bdeserta\b/.test(parole);
       if (deserta && v.id !== 'camino') continue;
       const cam = v.id === 'camino' && deserta ? Math.max(.2, sc.luci && sc.luci.c != null ? +sc.luci.c : 1) : 1;
-      out[v.id] = v.vol * (deserta ? 1 : ({alba: .35, giorno: .75, tramonto: 1, notte: 1}[ora] || 1)) * cam;
+      /* 3/12 (Maurizio: sì): di notte nella taverna c'è solo uno che dorme sul tavolo: la sala diventa un brusio lontano,
+         niente boccali, risate e sedie; il camino resta */
+      const notteQuieta = ora === 'notte' && v.id !== 'camino' ? (v.id === 'taverna-sala' ? .25 : 0) : 1;
+      if (!notteQuieta) continue;
+      out[v.id] = v.vol * (deserta ? 1 : ({alba: .35, giorno: .75, tramonto: 1, notte: 1}[ora] || 1)) * cam * notteQuieta;
       continue;
     }
     if (v.ore && !v.ore.includes(ora)) continue;
