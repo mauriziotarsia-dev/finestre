@@ -294,7 +294,10 @@ vec3 luciAccese(vec3 c, sampler2D L, vec4 lm, vec2 ti){
      dipinto acceso (A − S): tutto spento = S, tutto acceso = A, esatti. Prima era A · d, il dipinto acceso per una luce a un
      terzo della risoluzione: i rilievi accesi dal fuoco restavano e i contorni della luce erano impastati */
   vec3 Sl = pow(S, vec3(2.2)), Al = pow(c, vec3(2.2));
-  vec3 o1 = somma > .5 ? Sl + max(Al - Sl, vec3(0.)) * (uLuciW.x * qt * qt + uLuciW.y * ql * ql + uLuciW.z * qc * qc) : Al * Lu;
+  /* 2/12 (Maurizio: «la parte dei tavoli … in primo piano sembra staccata dal resto, perché luce fredda, quasi sul blu e meno
+     illuminata»): la differenza A − S si somma anche dove è negativa. Prima si tagliava a zero: dove la stanza spenta è più
+     azzurra del dipinto (la luna sui tavoli) il blu restava anche a luci tutte accese. Ora tutto acceso = A, esatto */
+  vec3 o1 = somma > .5 ? max(Sl + (Al - Sl) * (uLuciW.x * qt * qt + uLuciW.y * ql * ql + uLuciW.z * qc * qc), vec3(0.)) : Al * Lu;
   vec3 o = mix(o1, Sl + af * af * F0, k);
   if (gIns > .5) gLuciRel = pow(max(Lu, vec3(0.)), vec3(1. / 2.2));
   if (gIns > .5) gLuciAf = af * af;
