@@ -32,6 +32,7 @@
 <script src="../js/inseguitore.js?v=5"></script>
 <script src="../js/uccelli.js?v=10"></script>
 <script src="../js/bard.js?v=9"></script>
+<script src="../js/libreria.js?v=2.15"></script>
 <script>
 /* ═══════════════════════════════════════════════════════════════════════════
    La pagina che il Raspberry mostra dietro il traforo.
@@ -371,6 +372,7 @@ function applica(nuova, salva = true){
      rimandato indietro come scena (un controllo da lontano l'ha fatto, per «rimettere la scena di prima») toglieva le
      immagini e lasciava gli schermi neri finché il telefono non ne mandava una vera. Non si applica */
   if (nuova && nuova !== scena && 'haImmagini' in nuova && !nuova.immagini && !nuova.yt) return;   /* (all'avvio la pagina applica la sua: quella passa sempre) */
+  if (nuova && nuova !== scena) nuova = piuNuove(nuova);   /* 2/12: un telefono rimasto indietro non riporta i file vecchi */
   scena = Object.assign({}, PREDEFINITA, nuova);
   try { vista.impostaLuci(scena.luci); } catch(e) {}   /* 21/11: gli interruttori della taverna deserta */
   if (paesaggioInVista === null) saleK = scena.nebbiaSale ? 1 : 0;   /* appena aperta (anteprima nell'app, pagina dal vivo): la nebbia è già dov'è sugli schermi */
@@ -580,6 +582,33 @@ if (casa && !anteprima && !spettatore){
     if (d && d.dati && (d.dati.rev || 0) >= (bard.stato.rev || 0)){ scrivi('bard-stato', d.dati); bard.applica(d.dati); bard.imposta({qui: d.dati.dove === 'stanza'}); if (typeof applicaUscita === 'function') applicaUscita(); }
   });
 }
+/* ⚠ 2/12 · I FILE NUOVI ARRIVANO DA SOLI (Maurizio, dopo «chiudi e riapri l'app» chiesto quattro volte in una sera).
+   Gli indirizzi di immagini e video li manda il telefono, con la data del file in «?v=»: se un file cambia (Claude rifà
+   un dipinto o un'animazione) il telefono lo sa solo quando rilegge l'elenco, cioè con l'app aperta in primo piano.
+   Ora lo schermo rilegge da sé l'elenco del suo paesaggio (all'avvio, ogni 3 minuti e a comando «rileggi» sul canale) e
+   prende le versioni più nuove. E una scena del telefono rimasto indietro non riporta i file vecchi: per ogni file si
+   tiene la data più recente fra quella del telefono e quella letta qui */
+function verDi(u){ const m = String(u || '').match(/[?&]v=([0-9a-z]+)/); return m ? parseInt(m[1], 36) || 0 : 0; }
+var riletta = null;   /* var: applica può girare prima di questa riga (scena salvata all'avvio) */   /* {paesaggio, immagini, animati} come stanno nel deposito, dall'ultima rilettura */
+function piuNuove(n){
+  if (!n || !n.immagini || !riletta || riletta.paesaggio !== n.paesaggio) return n;
+  const unisci = (a, b) => { const o = Object.assign({}, a || {}); for (const [k, u] of Object.entries(b || {})) if (!(k in o) || verDi(u) > verDi(o[k])) o[k] = u; return o; };
+  const an = unisci(n.animati, riletta.animati);
+  return Object.assign({}, n, {immagini: unisci(n.immagini, riletta.immagini), animati: Object.keys(an).length ? an : null});
+}
+var rilettura = null;
+async function rileggi(){
+  if (!casa || anteprima || spettatore || !scena.paesaggio || !scena.immagini || rilettura) return;
+  try {
+    rilettura = leggiLibreria(casa);
+    const p = (await rilettura).find(x => x.id === scena.paesaggio); if (!p) return;
+    const s = scenaDi(p); riletta = {paesaggio: p.id, immagini: s.immagini, animati: s.animati};
+    const nuova = piuNuove(scena);
+    if (JSON.stringify([nuova.immagini, nuova.animati]) !== JSON.stringify([scena.immagini, scena.animati])){ console.info('file del paesaggio aggiornati dal deposito'); applica(nuova); }
+  } catch(e) { console.warn('rilettura dei file non riuscita', e); }
+  finally { rilettura = null; }
+}
+if (casa && !anteprima && !spettatore){ setTimeout(rileggi, 12000); setInterval(() => { if (!document.hidden) rileggi(); }, 180000); }
 /* ⚠ 11/11 · RIALLINEAMENTO (giro di prove: alle 4 di notte il TV era rimasto sull'abbazia mentre le finestrelle erano
    passate alla città; il messaggio del telefono non gli era arrivato). Ogni 45 s si guarda la copia in rete: se porta
    una scena del telefono più nuova di quella in vista (quando), la si prende. Non quando comanda DMaster */
@@ -735,6 +764,7 @@ if (anteprima){
       else if (evento === 'lampo') scocca();
       else if (evento === 'effetto') effetto(dati || {});
       else if (evento === 'tv'){ if (daDM) suTv(dati, rispondi); }
+      else if (evento === 'rileggi') rileggi();   /* 2/12: file del paesaggio cambiati (lo manda Claude o l'app) */
       else if (evento === 'fori') calibra(dati);
       else if (evento === 'radarVerso'){   /* 17/11: {specchio:true} se destra e sinistra vanno al contrario */
         if (tv){ const nuovo = dati.specchio ? -1 : 1; if (nuovo !== specchio){ radarCentro = -radarCentro; scrivi('radar-centro', radarCentro); }   /* il centro tarato si specchia con lui */
