@@ -110,7 +110,12 @@ function bardVitaAdesso(sc, ora){
     if (!!v.interno !== interno) continue;
     if (interno){   /* al chiuso il tempo non conta; l'ora sì: all'alba la taverna è quasi vuota, la sera piena */
       if (v.parole && !v.parole.test(parole)) continue;
-      out[v.id] = v.vol * ({alba: .35, giorno: .75, tramonto: 1, notte: 1}[ora] || 1) * (v.id === 'camino' ? 1 : 1);
+      /* 2/12 sera · la taverna deserta («deserta» nel nome): niente voci, risate, boccali e sedie; il camino segue
+         l'interruttore dei camini (spenti: resta lo scoppiettio basso della brace) */
+      const deserta = /\bdeserta\b/.test(parole);
+      if (deserta && v.id !== 'camino') continue;
+      const cam = v.id === 'camino' && deserta ? Math.max(.2, sc.luci && sc.luci.c != null ? +sc.luci.c : 1) : 1;
+      out[v.id] = v.vol * (deserta ? 1 : ({alba: .35, giorno: .75, tramonto: 1, notte: 1}[ora] || 1)) * cam;
       continue;
     }
     if (v.ore && !v.ore.includes(ora)) continue;
