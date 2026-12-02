@@ -297,7 +297,11 @@ vec3 luciAccese(vec3 c, sampler2D L, vec4 lm, vec2 ti){
   /* 2/12 (Maurizio: «la parte dei tavoli … in primo piano sembra staccata dal resto, perché luce fredda, quasi sul blu e meno
      illuminata»): la differenza A − S si somma anche dove è negativa. Prima si tagliava a zero: dove la stanza spenta è più
      azzurra del dipinto (la luna sui tavoli) il blu restava anche a luci tutte accese. Ora tutto acceso = A, esatto */
-  vec3 o1 = somma > .5 ? max(Sl + (Al - Sl) * (uLuciW.x * qt * qt + uLuciW.y * ql * ql + uLuciW.z * qc * qc), vec3(0.)) : Al * Lu;
+  /* 2/12 (Maurizio: i tavoli in primo piano «sembra ancora un po' buia, come se le torce sopra ai tavoli non ci fossero»): con
+     «somma» la terza riga di riquadri (se c'è) è la luce in più delle luci accese, in multipli del dipinto (0…4): le torce che
+     sono sopra i tavoli, fuori dal quadro. Si accende con le luci, gruppo per gruppo come la loro parte */
+  vec3 Wq = uLuciW.x * qt * qt + uLuciW.y * ql * ql + uLuciW.z * qc * qc;
+  vec3 o1 = somma > .5 ? max(Sl + (Al - Sl) * Wq + Al * ex * Wq, vec3(0.)) : Al * Lu;
   vec3 o = mix(o1, Sl + af * af * F0, k);
   if (gIns > .5) gLuciRel = pow(max(Lu, vec3(0.)), vec3(1. / 2.2));
   if (gIns > .5) gLuciAf = af * af;
