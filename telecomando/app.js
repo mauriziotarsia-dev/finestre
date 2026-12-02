@@ -9,7 +9,7 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp
 const leggi = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch(e) { return d; } };
 const scrivi = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) {} };
 const euro = n => (n < .1 ? n.toFixed(3) : n.toFixed(2)).replace('.', ',') + ' $';
-const VERSIONE = '6.94';
+const VERSIONE = '6.95';
 /* 8/11 · l'app si aggiorna da sola (Maurizio: «vedo ancora il quadrato con la doppia finestra»: sul telefono restava la
    versione vecchia anche dopo averla chiusa). Quando torna in primo piano, e ogni 10 minuti, chiede al server quale
    app.js c'è adesso; se è un'altra, ricarica (mai mentre un lavoro AI è in corso) */
@@ -1555,10 +1555,13 @@ async function costoAggiorna(p, stretta){
    · una richiesta di Claude già lavorata (la sua chiave è nella storia) il telefono non la ripropone più. */
 const costiRichiesta = {};
 function rapportoLavoro(extra = {}){
+  /* 2/12 sera: chiave e titolo sono sempre quelli del lavoro descritto (inizio, passi, finito). Prima, due minuti dopo la
+     fine, prendevano quelli della richiesta arrivata dopo: un lavoro finito sembrava la richiesta nuova già fatta. La
+     richiesta che aspetta va in «inAttesa» */
   const L = lavoro || {};
   if (extra.costo != null && richiestaUltima && richiestaUltima.chiave) costiRichiesta[richiestaUltima.chiave] = extra.costo;
   const vero = !!(L.nome && (!L.finito || Date.now() - (L.fine || 0) < 120e3));
-  const st = Object.assign({quando: new Date().toISOString(), chi: LAVORATORE ? 'ally' : 'telefono', chiave: vero && L.chiave ? L.chiave : richiestaUltima ? richiestaUltima.chiave : null, titolo: vero && L.chiave ? L.titolo : richiestaUltima ? richiestaUltima.titolo || null : null, inizio: L.inizio ? new Date(L.inizio).toISOString() : null, av: L.av != null ? Math.round(L.av) : null, lavoro: L.nome || null, paesaggio: L.p ? L.p.nome : null, finito: !!L.finito, errore: L.errore || null,
+  const st = Object.assign({quando: new Date().toISOString(), chi: LAVORATORE ? 'ally' : 'telefono', chiave: L.nome ? L.chiave || null : richiestaUltima ? richiestaUltima.chiave : null, titolo: L.nome ? L.titolo || null : richiestaUltima ? richiestaUltima.titolo || null : null, inAttesa: richiestaUltima && richiestaUltima.chiave && richiestaUltima.chiave !== L.chiave ? {chiave: richiestaUltima.chiave, titolo: richiestaUltima.titolo || null} : null, inizio: L.inizio ? new Date(L.inizio).toISOString() : null, av: L.av != null ? Math.round(L.av) : null, lavoro: L.nome || null, paesaggio: L.p ? L.p.nome : null, finito: !!L.finito, errore: L.errore || null,
     passi: (L.passi || []).map(x => x.cls + ' · ' + x.testo)}, extra);
   const file = LAVORATORE || vero ? 'lavoro-telefono.json' : 'telefono-attesa.json';
   fetch(SUPABASE_URL + '/storage/v1/object/dmaster-media/finestre/banco/' + file, {method: 'POST',
