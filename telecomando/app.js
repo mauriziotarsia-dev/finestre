@@ -9,7 +9,7 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp
 const leggi = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch(e) { return d; } };
 const scrivi = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) {} };
 const euro = n => (n < .1 ? n.toFixed(3) : n.toFixed(2)).replace('.', ',') + ' $';
-const VERSIONE = '7.00';
+const VERSIONE = '7.01';
 /* 8/11 · l'app si aggiorna da sola (Maurizio: «vedo ancora il quadrato con la doppia finestra»: sul telefono restava la
    versione vecchia anche dopo averla chiusa). Quando torna in primo piano, e ogni 10 minuti, chiede al server quale
    app.js c'è adesso; se è un'altra, ricarica (mai mentre un lavoro AI è in corso) */
@@ -2364,7 +2364,9 @@ const SCENE_PRONTE = [
   {id:'s-taverna', nome:'Taverna di sera', pid:'mwfposy3', parola:'locanda', finestre:{ora:'tramonto', meteo:'sereno'}, musica:{id:'d-allegra'}},
   {id:'s-deserta', nome:'Taverna deserta', pid:'mwqwluq2', parola:'deserta', finestre:{ora:'notte', meteo:'sereno', luci:{c:1, t:1, l:1}, scuri:false}, musica:{id:'d-notte'}},
   {id:'s-abbazia', nome:'Abbazia all\'alba', pid:'mvuk9h6v', parola:'abbazia', finestre:{ora:'alba', meteo:'nebbia', intensita:.6}, musica:{id:'d-sacro'}},
-  {id:'s-citta', nome:'Mercato in città', pid:'mvuhpg8n', parola:'citta', finestre:{ora:'giorno', meteo:'sereno'}, sottofondo:'d-mercato', musica:{id:'d-festa'}},
+  /* 3/12 (Maurizio: «Mercato in città: rumori di città ma la vista è lontanissima dalla città»): la città dalle torri si vede da
+     lontano, dalla campagna: niente sottofondo del mercato (folla vicina); restano i suoni del paesaggio (campane e cani lontani) */
+  {id:'s-citta', nome:'Città all\'orizzonte', pid:'mvuhpg8n', parola:'citta', finestre:{ora:'tramonto', meteo:'sereno'}, musica:{id:'d-malinconia'}},
   {id:'s-viaggio', nome:'In viaggio', pid:'mvsmam8v', parola:'valle', finestre:{ora:'giorno', meteo:'sereno'}, musica:{id:'d-viaggio'}},
   {id:'s-tempesta', nome:'Tempesta', pid:'mvsmam8v', parola:'castello', finestre:{ora:'notte', meteo:'temporale', intensita:.8}, musica:{id:'d-mistero'}},
   {id:'s-notte', nome:'Notte nella valle', pid:'mvsmam8v', parola:'valle', finestre:{ora:'notte', meteo:'nebbia', intensita:.5}, musica:{id:'d-notte'}},
