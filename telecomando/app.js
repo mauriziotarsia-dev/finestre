@@ -9,7 +9,7 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp
 const leggi = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch(e) { return d; } };
 const scrivi = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) {} };
 const euro = n => (n < .1 ? n.toFixed(3) : n.toFixed(2)).replace('.', ',') + ' $';
-const VERSIONE = '7.04';
+const VERSIONE = '7.05';
 /* 8/11 · l'app si aggiorna da sola (Maurizio: «vedo ancora il quadrato con la doppia finestra»: sul telefono restava la
    versione vecchia anche dopo averla chiusa). Quando torna in primo piano, e ogni 10 minuti, chiede al server quale
    app.js c'è adesso; se è un'altra, ricarica (mai mentre un lavoro AI è in corso) */
@@ -2686,7 +2686,7 @@ function disegnaBard(){
   s.innerHTML = testa('liuto', 'Bard', 'Quello che si sente adesso') + `<div class="problema" hidden></div>
     <div class="in-mano-avviso" id="bardSerata" hidden><b>Serata in corso</b> I suoni della stanza li fa DMaster dal portatile. Quando chiudi la serata Bard torna qui da solo.</div>
     <div class="bard-onda">
-      <div class="bard-onda-testa"><span class="tondo">${medaglione('liuto', 44)}</span><div><b>${esc(nomePaesaggioInOnda() || 'La stanza')}</b><small id="bardDove"></small></div><button class="btn piccolo" data-fai="vaiImpBard" aria-label="Dove suona">${icona('altoparlante', 16)}</button></div>
+      <div class="bard-onda-testa"><span class="tondo">${medaglione('liuto', 44)}</span><div><b>${esc(nomePaesaggioInOnda() || 'La stanza')}</b><small id="bardDove"></small></div><button class="btn piccolo bard-dove" data-fai="bardDoveScambia" id="btnDove"></button></div>
       <ul class="bard-righe" id="bardRighe"></ul>
     </div>
     <div class="rapide in-riga due"><button class="btn due-righe" data-fai="musicaOnOff" id="btnMusicaB"></button><button class="btn due-righe" data-fai="suoniOnOff" id="btnSuoniB"></button></div>
@@ -2723,6 +2723,10 @@ function aggiornaBard(){
   const d = $('#bardDove');
   if (d) d.innerHTML = suonoQui() ? 'Suona da <b>questo telefono</b>' + (lettore.ctx && lettore.ctx.state !== 'running' ? ' · tocca lo schermo per sbloccare l\'audio' : '')
     : 'Suona dal <b>TV della stanza</b>' + (bardTvSuona === false ? ' · il TV non risponde' : '');
+  /* 3/12 · Maurizio: l'altoparlante portava a Impostazioni, «non ha senso»: ora un tocco sposta il suono fra TV e telefono */
+  const bd = $('#btnDove');
+  if (bd){ const qui = suonoQui(); bd.innerHTML = icona(qui ? 'telefono' : 'tv', 16) + '<span>' + (qui ? 'Telefono' : 'TV') + '</span>';
+    bd.setAttribute('aria-label', qui ? 'Suona dal telefono: tocca per farlo suonare dal TV' : 'Suona dal TV: tocca per farlo suonare dal telefono'); }
   const m = bardStato.musica || {}, ora = bardOra && m.acceso ? bardOra.id : null;
   s.querySelectorAll('.brano').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.id === ora)));
   const muto = bardStato.audio === false, so = sottofondoAdesso();
@@ -3098,6 +3102,7 @@ const AZIONI = {
   bardTogli: async (v, b) => { if (b.dataset.conferma !== '1'){ b.dataset.conferma = '1'; b.textContent = 'Sicuro?'; return; }
     try { await bardTogliFile(String(v).split('|')); await caricaBard(); avviso('Tolto dalla stanza'); } catch(e) { avviso(e.message, true); } },
   bardRicarica: () => caricaBard(),
+  bardDoveScambia: () => { const v = suonoQui() ? 'stanza' : ID_TELEFONO; mandaBard({dove: v}); if (v === ID_TELEFONO) lettore.sblocca(); aggiornaBard(); avviso(v === ID_TELEFONO ? 'Il suono ora esce da questo telefono' : 'Il suono ora esce dal TV della stanza'); },
   bardDove: v => { mandaBard({dove: v}); if (v === ID_TELEFONO) lettore.sblocca(); disegnaImpostazioni(); },
   ingresso: () => vai(scheda === 'crea' || scheda === 'paesaggi' ? 'finestre' : ultimaPrincipale), apriScheda: v => vai(v),
   vaiImpBard: () => { aperti.add('bard'); scrivi('atm-gruppi-aperti', [...aperti]); vai('impostazioni'); },
