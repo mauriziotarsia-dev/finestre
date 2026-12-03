@@ -9,7 +9,7 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp
 const leggi = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch(e) { return d; } };
 const scrivi = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) {} };
 const euro = n => (n < .1 ? n.toFixed(3) : n.toFixed(2)).replace('.', ',') + ' $';
-const VERSIONE = '7.05';
+const VERSIONE = '7.06';
 /* 8/11 · l'app si aggiorna da sola (Maurizio: «vedo ancora il quadrato con la doppia finestra»: sul telefono restava la
    versione vecchia anche dopo averla chiusa). Quando torna in primo piano, e ogni 10 minuti, chiede al server quale
    app.js c'è adesso; se è un'altra, ricarica (mai mentre un lavoro AI è in corso) */
@@ -2692,11 +2692,11 @@ function disegnaBard(){
     <div class="rapide in-riga due"><button class="btn due-righe" data-fai="musicaOnOff" id="btnMusicaB"></button><button class="btn due-righe" data-fai="suoniOnOff" id="btnSuoniB"></button></div>
     ${!pronto ? `<p class="vuoto">${bardLibStato === 'carico' ? 'Carico i suoni della stanza…' : esc(bardLibStato)}</p>` : ''}
     ${pronto && mancano ? `<button class="bard-prepara" data-fai="bardPrepara">${medaglione('pennello', 40)}<span><b>Prepara i suoni con l'AI</b><small>${mancano} suoni da fare una volta sola: paesaggio, sottofondi, musiche, effetti</small></span>${icona('freccia', 18)}</button>` : ''}
-    <div class="sezione">${titolo('manopole', 'Volumi')}<div class="pannello" style="padding:2px 14px">
+    ${gruppo('bardVolumi', 'manopole', 'Volumi', '', `
       ${cursore('volAmb', 'altoparlante', 'Suoni', 0, 100, amb, amb + '%')}
       ${cursore('volMusica', 'nota', 'Musica', 0, 100, Math.round(bardStato.volMusica * 100), Math.round(bardStato.volMusica * 100) + '%')}
       ${cursore('volEff', 'fulmine', 'Effetti', 0, 100, Math.round(bardStato.volEffetti * 100), Math.round(bardStato.volEffetti * 100) + '%')}
-      <p class="nota" style="margin:0 0 8px">Suoni: quelli del paesaggio, del tempo e il sottofondo; seguono da soli quello che si vede. Effetti: quelli che suoni tu qui sotto.</p></div></div>
+      <p class="nota" style="margin:0 0 4px">Suoni: quelli del paesaggio, del tempo e il sottofondo; seguono da soli quello che si vede. Effetti: quelli che suoni tu qui sotto.</p>`)}<!-- 3/12 · Maurizio: «Il tab volumi deve essere collassabile»; si ricorda aperto o chiuso -->
     ${pronto && mus.length ? `<div class="sezione">${titolo('nota', 'Musica')}
       <div class="comandi-musica">
           <button class="btn" data-fai="bardAvanti">${icona('avanti', 18)}Avanti</button>
