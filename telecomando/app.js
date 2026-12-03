@@ -9,7 +9,7 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp
 const leggi = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch(e) { return d; } };
 const scrivi = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) {} };
 const euro = n => (n < .1 ? n.toFixed(3) : n.toFixed(2)).replace('.', ',') + ' $';
-const VERSIONE = '6.97';
+const VERSIONE = '6.98';
 /* 8/11 · l'app si aggiorna da sola (Maurizio: «vedo ancora il quadrato con la doppia finestra»: sul telefono restava la
    versione vecchia anche dopo averla chiusa). Quando torna in primo piano, e ogni 10 minuti, chiede al server quale
    app.js c'è adesso; se è un'altra, ricarica (mai mentre un lavoro AI è in corso) */
@@ -671,8 +671,7 @@ function disegnaFinestre(){
       </div>
       <button class="riga-lavori" data-fai="apriLavori" id="rigaLavori" hidden>${icona('pennello', 20)}<span><b>Lavori AI</b><small id="rigaLavoriDice">—</small></span>${icona('destra', 18)}</button>
       <div class="sezione">${titolo('orologio', 'Ora')}<div class="pads c5" id="sceltaOra">${ORE.map(([v, , t]) => pad('ora', v, v, t, false, 40)).join('')}</div></div>
-      <div class="sezione" id="sezLuci" hidden>${titolo('fiamma', 'Luci della taverna')}<div class="pads c4" id="sceltaLuci">${LUCI_TAVERNA.map(([v, med, t]) => pad('luceTaverna', v, med, t, false, 38)).join('')}</div>
-        <p class="nota" style="margin-top:6px">Basse: camini e torce da terra · Medie: torce a muro · Alte: lampadario. Con gli scuri chiusi l'ora non conta.</p></div>
+      <div class="sezione" id="sezLuci" hidden>${titolo('fiamma', 'Luci della taverna')}<div class="pads c4" id="sceltaLuci">${LUCI_TAVERNA.map(([v, med, t]) => pad('luceTaverna', v, med, t, false, 38)).join('')}</div></div>
       <div class="sezione">${titolo('nuvola', 'Tempo')}<div class="pads c6" id="sceltaMeteo">${METEO.map(([v, , t]) => pad('meteo', v, MED_METEO[v], t, false, 38)).join('')}</div>
         <div class="pannello" id="pannelloTempo" style="margin-top:10px">
           <div id="rigaIntensita">${cursore('intensita', 'goccia', 'Intensità', 0, 100, Math.round(intensitaVista() * 100), Math.round(intensitaVista() * 100) + '%')}</div>
