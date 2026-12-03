@@ -9,7 +9,7 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp
 const leggi = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch(e) { return d; } };
 const scrivi = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) {} };
 const euro = n => (n < .1 ? n.toFixed(3) : n.toFixed(2)).replace('.', ',') + ' $';
-const VERSIONE = '7.03';
+const VERSIONE = '7.04';
 /* 8/11 · l'app si aggiorna da sola (Maurizio: «vedo ancora il quadrato con la doppia finestra»: sul telefono restava la
    versione vecchia anche dopo averla chiusa). Quando torna in primo piano, e ogni 10 minuti, chiede al server quale
    app.js c'è adesso; se è un'altra, ricarica (mai mentre un lavoro AI è in corso) */
@@ -669,7 +669,6 @@ function disegnaFinestre(){
         <button class="btn due-righe" data-fai="musicaOnOff" id="btnMusica"></button>
         <button class="btn due-righe" data-fai="suoniOnOff" id="btnSuoni"></button>
       </div>
-      <button class="riga-lavori" data-fai="apriLavori" id="rigaLavori" hidden>${icona('pennello', 20)}<span><b>Lavori AI</b><small id="rigaLavoriDice">—</small></span>${icona('destra', 18)}</button>
       <div class="sezione">${titolo('orologio', 'Ora')}<div class="pads c5" id="sceltaOra">${ORE.map(([v, , t]) => pad('ora', v, v, t, false, 40)).join('')}</div></div>
       <div class="sezione" id="sezLuci" hidden>${titolo('fiamma', 'Luci della taverna')}<div class="pads c4" id="sceltaLuci">${LUCI_TAVERNA.map(([v, med, t]) => pad('luceTaverna', v, med, t, false, 38)).join('')}</div></div>
       <div class="sezione">${titolo('nuvola', 'Tempo')}<div class="pads c6" id="sceltaMeteo">${METEO.map(([v, , t]) => pad('meteo', v, MED_METEO[v], t, false, 38)).join('')}</div>
@@ -678,7 +677,9 @@ function disegnaFinestre(){
         </div></div>
       <div class="sezione">${titolo('scintilla', 'Effetti')}<div class="pads c6" id="sceltaEffetti">${pad('lampo', 'lampo', 'lampo', 'Lampo', false, 38)}${EFFETTI.map(([v, med, t]) => pad('effetto', v, med, v === 'nebbia' && scena.nebbiaSale ? 'Fai scendere la nebbia' : t, v === 'nebbia' && !!scena.nebbiaSale, 38)).join('')}</div></div>
       <!-- 3/12 · le Scene (Maurizio: «B»): immagine e suono insieme, un tocco; in fondo dal 3/12 sera -->
-      <div class="sezione sez-scene"><h2 class="titolo">${icona('stella', 16)}Scene<small>immagine e suono insieme</small><button class="link-piccolo" data-fai="scenaGestisci">Togli</button></h2><div class="striscia-paesaggi" id="stripScene"></div></div>`;   /* 8/11: il vento va col tempo (calmo con sereno e nebbia, brezza con nuvoloso, pioggia e neve, forte col temporale); la luce sta in Impostazioni → Avanzate */
+      <div class="sezione sez-scene"><h2 class="titolo">${icona('stella', 16)}Scene<small>immagine e suono insieme</small><button class="link-piccolo" data-fai="scenaGestisci">Togli</button></h2><div class="striscia-paesaggi" id="stripScene"></div></div>
+      <!-- 3/12 · Maurizio: «Lavori AI mettilo in basso che lo toglieremo quando abbiamo finito» -->
+      <button class="riga-lavori" data-fai="apriLavori" id="rigaLavori" hidden>${icona('pennello', 20)}<span><b>Lavori AI</b><small id="rigaLavoriDice">—</small></span>${icona('destra', 18)}</button>`;   /* 8/11: il vento va col tempo (calmo con sereno e nebbia, brezza con nuvoloso, pioggia e neve, forte col temporale); la luce sta in Impostazioni → Avanzate */
     anteprimaFrame = $('#anteprimaFrame');
     anteprimaFrame.onload = () => { anteprimaPronta = true; impaginaAnteprima(); postaAnteprima({tipo:'scena', scena}); };
     anteprimaTvFrame = $('#anteprimaTvFrame');
