@@ -9,7 +9,7 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp
 const leggi = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch(e) { return d; } };
 const scrivi = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) {} };
 const euro = n => (n < .1 ? n.toFixed(3) : n.toFixed(2)).replace('.', ',') + ' $';
-const VERSIONE = '7.01';
+const VERSIONE = '7.02';
 /* 8/11 · l'app si aggiorna da sola (Maurizio: «vedo ancora il quadrato con la doppia finestra»: sul telefono restava la
    versione vecchia anche dopo averla chiusa). Quando torna in primo piano, e ogni 10 minuti, chiede al server quale
    app.js c'è adesso; se è un'altra, ricarica (mai mentre un lavoro AI è in corso) */
@@ -2347,6 +2347,9 @@ function mandaBard(parte, piano = false){
   if (piano) invioBard = setTimeout(() => canale.manda('bard', bardStato), 160); else canale.manda('bard', bardStato);
   return true;
 }
+/* 3/12 · una volta sola: la vecchia scena «Mercato in città» aveva lasciato il sottofondo del mercato scelto a mano */
+setTimeout(() => { if (leggi('fix-mercato-3-12', false) || inSerata()) return; scrivi('fix-mercato-3-12', true);
+  if (bardStato.sottofondoAuto === false && bardStato.sottofondo && bardStato.sottofondo.id === 'd-mercato') mandaBard({sottofondoAuto: true, sottofondo: null}); }, 9000);
 function prendiBard(st){
   if (!st || (st.rev || 0) <= (bardStato.rev || 0)) return;
   bardStato = Object.assign({}, BARD_PRED, st); scrivi('bard-stato', bardStato);

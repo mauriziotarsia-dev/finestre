@@ -91,7 +91,9 @@ const BARD_VITA = [
    prompt:'A few seagulls calling in the distance over the sea, nothing else', varia:['', 'a single gull close by', 'a group of gulls far away']},
   {id:'fronde', nome:'Fronde al vento', med:'albero', modo:'letto', vol:.3, n:2, parole:/bosc|forest|alber|selv|querc|pin|cipress|oliv|faggi|castagn/, colVento:true,
    prompt:'Wind gently rustling the leaves of a large forest, soft and continuous, no birds, no music', varia:['', 'tall poplars and oaks in a soft breeze']},
-  {id:'citta', nome:'Città lontana', med:'mercato', modo:'letto', ore:['giorno'], vol:.22, n:2, parole:/citt|borg|villagg|mercat|torri|paese|porto/,
+  /* 3/12 (Maurizio: «si sentono rumori tipo martellare, devono essere rumori di campagna, siamo distanti km dalla città»): la città
+     vista dalla campagna (o da lontano) non si sente; restano campane, cani, corvi, pecore */
+  {id:'citta', nome:'Città lontana', med:'mercato', modo:'letto', ore:['giorno'], vol:.22, n:2, parole:/citt|borg|villagg|mercat|torri|paese|porto/, nonParole:/campagn|coltiv|collin|lontan|orizzont/,
    prompt:'Distant medieval town heard from far away outside the walls: faint voices, a blacksmith hammering, cart wheels, very soft and distant, no music', varia:['', 'a market day, a distant crowd and animals']},
   {id:'campane', nome:'Campane', med:'campana', modo:'colpo', ore:['alba', 'giorno', 'tramonto'], vol:.4, ogni:[240, 720], n:4, parole:/abbazi|monaster|chies|campanil|citt|borg|villagg|cattedral|convent|pieve/, ancheNeve:true,
    prompt:'A distant medieval church bell across a valley, natural reverb, nothing else', varia:['a single deep bell tolling slowly five times', 'two bells ringing a short peal', 'a small monastery bell ringing quickly', 'a large bell striking three times, very far away']},
@@ -151,6 +153,7 @@ function bardVitaAdesso(sc, ora){
     }
     if (v.ore && !v.ore.includes(ora)) continue;
     if (v.parole && !v.parole.test(parole)) continue;
+    if (v.nonParole && v.nonParole.test(parole)) continue;
     let f = 1;
     const animale = !['fiume', 'mare', 'fronde', 'citta', 'campane'].includes(v.id);
     if (m === 'pioggia') f = animale ? (v.id === 'rane' ? .8 : 0) : .7;
