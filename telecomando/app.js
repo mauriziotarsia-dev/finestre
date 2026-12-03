@@ -9,7 +9,7 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp
 const leggi = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch(e) { return d; } };
 const scrivi = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) {} };
 const euro = n => (n < .1 ? n.toFixed(3) : n.toFixed(2)).replace('.', ',') + ' $';
-const VERSIONE = '6.98';
+const VERSIONE = '6.99';
 /* 8/11 · l'app si aggiorna da sola (Maurizio: «vedo ancora il quadrato con la doppia finestra»: sul telefono restava la
    versione vecchia anche dopo averla chiusa). Quando torna in primo piano, e ogni 10 minuti, chiede al server quale
    app.js c'è adesso; se è un'altra, ricarica (mai mentre un lavoro AI è in corso) */
@@ -506,7 +506,7 @@ function cartaInOnda(){
 function disegnaIngresso(){
   if (libreriaStato === 'da caricare') caricaLibreria();
   const voci = [['finestre', 'finestra', 'Illusionist', 'TV e finestrelle: ora, tempo e luce'], ['bard', 'liuto', 'Bard', inSerata() ? 'Console della serata' : 'Musiche e suoni della stanza'],
-    ['paesaggi', 'paesaggio', 'Paesaggi', 'La libreria dei panorami'], ['crea', 'pennello', 'Crea', "Un paesaggio dipinto dall'AI"], ['impostazioni', 'manopole', 'Impostazioni', 'Stanza, schermi e chiavi']];
+['crea', 'pennello', 'Crea', "Un paesaggio dipinto dall'AI"], ['impostazioni', 'manopole', 'Impostazioni', 'Stanza, schermi e chiavi']];
   $('#s-ingresso').innerHTML = `<header class="ingresso-testa"><div class="fili"><i></i><h1>DMaster<br>Atmosphere</h1><i></i></div><p>powered by DMaster Stage</p></header>
     <button class="in-onda-ora" id="cartaInOnda" data-fai="apriScheda" data-v="finestre" style="width:100%;text-align:left;cursor:pointer;color:inherit">${cartaInOnda()}</button>
     <nav class="voci-ingresso" aria-label="Sezioni">${voci.map(([id, med, nome, dice]) => `<button class="voce-ingresso" data-fai="apriScheda" data-v="${id}">${medaglione(med, 62)}<span class="cosa"><b>${esc(nome)}</b><small>${esc(dice)}</small></span>${icona('freccia', 18)}</button>`).join('')}</nav>
@@ -656,7 +656,7 @@ function disegnaFinestre(){
     s.dataset.fatto = 1;
     s.innerHTML = testa('bifora', 'Illusionist', 'Quello che si vede adesso') + `
       <!-- 8/11 · Maurizio: «le finestrelle dentro la TV», il paesaggio in onda grande; toccandolo si cambia paesaggio -->
-      <div class="eroe" data-fai="apriScheda" data-v="paesaggi" role="button" aria-label="Cambia paesaggio">
+      <div class="eroe">
         <figure class="anteprima tv" id="anteprimaTv"><div class="fermo" style="inset:0"></div><iframe id="anteprimaTvFrame" title="Anteprima del TV" src="${LAVORATORE ? 'about:blank' : '../finestra/?anteprima=1&vista=est&senzavideo=1'}"></iframe></figure>
         <figure class="anteprima" id="anteprima"><iframe id="anteprimaFrame" title="Anteprima delle finestrelle" src="${LAVORATORE ? 'about:blank' : '../finestra/?anteprima=1&senzavideo=1'}"></iframe></figure>
         <div class="eroe-testo"><b id="nomeInOnda">—</b><small id="sottoInOnda"></small></div>
@@ -667,7 +667,6 @@ function disegnaFinestre(){
       <div class="rapide in-riga">
         <button class="btn" data-fai="accendi" id="btnAccendi">${icona('accensione', 20)}<span>Accese</span></button>
         <button class="btn" data-fai="suoni" id="btnSuoni">${icona('altoparlante', 20)}<span>Suoni</span></button>
-        <button class="btn" data-fai="apriScheda" data-v="paesaggi">${icona('quadro', 20)}<span>Paesaggi</span></button>
       </div>
       <button class="riga-lavori" data-fai="apriLavori" id="rigaLavori" hidden>${icona('pennello', 20)}<span><b>Lavori AI</b><small id="rigaLavoriDice">—</small></span>${icona('destra', 18)}</button>
       <div class="sezione">${titolo('orologio', 'Ora')}<div class="pads c5" id="sceltaOra">${ORE.map(([v, , t]) => pad('ora', v, v, t, false, 40)).join('')}</div></div>
@@ -677,7 +676,7 @@ function disegnaFinestre(){
           <div id="rigaIntensita">${cursore('intensita', 'goccia', 'Intensità', 0, 100, Math.round(intensitaVista() * 100), Math.round(intensitaVista() * 100) + '%')}</div>
         </div></div>
       <div class="sezione">${titolo('scintilla', 'Effetti')}<div class="pads c6" id="sceltaEffetti">${pad('lampo', 'lampo', 'lampo', 'Lampo', false, 38)}${EFFETTI.map(([v, med, t]) => pad('effetto', v, med, v === 'nebbia' && scena.nebbiaSale ? 'Fai scendere la nebbia' : t, v === 'nebbia' && !!scena.nebbiaSale, 38)).join('')}</div></div>
-      <div class="sezione">${titolo('quadro', 'Paesaggi')}<div class="striscia-paesaggi" id="stripPaesaggi"></div></div>`;   /* 8/11: il vento va col tempo (calmo con sereno e nebbia, brezza con nuvoloso, pioggia e neve, forte col temporale); la luce sta in Impostazioni → Avanzate */
+      <div class="sezione">${titolo('quadro', 'Paesaggi', 'ritocca quello in onda per i dettagli')}<div class="striscia-paesaggi" id="stripPaesaggi"></div></div>`;   /* 8/11: il vento va col tempo (calmo con sereno e nebbia, brezza con nuvoloso, pioggia e neve, forte col temporale); la luce sta in Impostazioni → Avanzate */
     anteprimaFrame = $('#anteprimaFrame');
     anteprimaFrame.onload = () => { anteprimaPronta = true; impaginaAnteprima(); postaAnteprima({tipo:'scena', scena}); };
     anteprimaTvFrame = $('#anteprimaTvFrame');
@@ -705,7 +704,7 @@ function disegnaStrip(){
   if (firma === firmaStrip) return; firmaStrip = firma;
   el.innerHTML = (libreriaStato !== 'ok' && !lista.length ? `<p class="nota">${libreriaStato === 'carico' || libreriaStato === 'da caricare' ? 'Carico i paesaggi…' : esc(libreriaStato)}</p>` : '')
     + lista.map(p => { const img = p.yt ? `https://i.ytimg.com/vi/${encodeURIComponent(p.yt)}/hqdefault.jpg` : miniDi(p.immagini, 'giorno');
-      return `<button class="mini-paes" data-fai="mostra" data-v="${p.id}" aria-pressed="${p.id === scena.paesaggio}"><img alt="" loading="lazy" src="${esc(img)}"><span>${esc(p.nome)}</span></button>`; }).join('')
+      return `<button class="mini-paes" data-fai="${p.id === scena.paesaggio ? 'apri' : 'mostra'}" data-v="${p.id}" aria-pressed="${p.id === scena.paesaggio}"><img alt="" loading="lazy" src="${esc(img)}"><span>${esc(p.nome)}</span></button>`; }).join('')
     + `<button class="mini-paes nuovo" data-fai="aggiungiPaesaggio">${icona('piu', 20)}<span>Nuovo</span></button>`;
 }
 /* ⚠ 9/11 (Maurizio: «facciamo salire e scendere il cursore della %»): con la nebbia che sale anche la percentuale
@@ -816,7 +815,7 @@ const cartaPaesaggio = p => {
 function disegnaPaesaggi(){
   if (libreriaStato === 'da caricare') caricaLibreria();
   const s = $('#s-paesaggi');
-  const indietro = `<button class="btn piccolo" data-fai="vistaP" data-v="miei" style="margin-bottom:12px">${icona('indietro', 16)}I miei paesaggi</button>`;
+  const indietro = `<button class="btn piccolo" data-fai="apriScheda" data-v="finestre" style="margin-bottom:12px">${icona('indietro', 16)}Illusionist</button>`;
   let corpo = '';
   if (vistaPaesaggi === 'miei'){
     const elenco = filtraLibreria(libreria, filtroTesto, null);
@@ -3086,7 +3085,7 @@ const AZIONI = {
     try { await bardTogliFile(String(v).split('|')); await caricaBard(); avviso('Tolto dalla stanza'); } catch(e) { avviso(e.message, true); } },
   bardRicarica: () => caricaBard(),
   bardDove: v => { mandaBard({dove: v}); if (v === ID_TELEFONO) lettore.sblocca(); disegnaImpostazioni(); },
-  ingresso: () => vai(scheda === 'crea' ? 'paesaggi' : scheda === 'paesaggi' ? 'finestre' : ultimaPrincipale), apriScheda: v => vai(v),
+  ingresso: () => vai(scheda === 'crea' || scheda === 'paesaggi' ? 'finestre' : ultimaPrincipale), apriScheda: v => vai(v),
   vaiImpBard: () => { aperti.add('bard'); scrivi('atm-gruppi-aperti', [...aperti]); vai('impostazioni'); },
   chiudiFoglio: () => chiudiFoglio(),
   ora: v => cambia({ora:v}),
@@ -3123,8 +3122,8 @@ const AZIONI = {
   lampo: () => { if (canale.manda('lampo')) avviso('Lampo!'); postaAnteprima({tipo:'lampo'}); if (suonoQui()) lettore.tuono(); },
   vaiPaesaggi: () => vai('paesaggi'), vaiCrea: () => { chiudiFoglio(); vai('crea'); }, vaiImp: () => vai('impostazioni'),
   aggiungiPaesaggio: () => apriAggiungiPaesaggio(),
-  aggiungiWebVai: () => { chiudiFoglio(); vistaPaesaggi = 'web'; disegnaPaesaggi(); setTimeout(() => { const i = $('#cercaWeb'); i && i.focus(); }, 50); },
-  aggiungiYTVai: () => { chiudiFoglio(); vistaPaesaggi = 'yt'; disegnaPaesaggi(); },
+  aggiungiWebVai: () => { chiudiFoglio(); vistaPaesaggi = 'web'; vai('paesaggi'); setTimeout(() => { const i = $('#cercaWeb'); i && i.focus(); }, 50); },
+  aggiungiYTVai: () => { chiudiFoglio(); vistaPaesaggi = 'yt'; vai('paesaggi'); },
   vento: v => cambia({vento: v === '' ? null : +v}),
   movimento: (v, b) => { cambia({movimento: scena.movimento === false}); b.setAttribute('aria-checked', String(scena.movimento !== false)); },
   prospettiva: (v, b) => { cambia({prospettiva: scena.prospettiva === false}); b.setAttribute('aria-checked', String(scena.prospettiva !== false)); },
@@ -3280,7 +3279,7 @@ const AZIONI = {
     const id = (link.match(/(?:youtu\.be\/|v=|\/embed\/|\/shorts\/|\/live\/)([\w-]{11})/) || link.match(/^([\w-]{11})$/) || [])[1];
     if (!id){ avviso('Link di YouTube non riconosciuto.', true); return; }
     const nome = $('#ytNome').value.trim() || 'Video', parole = paroleChiave(nome);
-    try { const p = await salvaVideoYT(casa, {id, nome, parole}); libreria.unshift(p); vistaPaesaggi = 'miei'; disegnaPaesaggi(); avviso('Aggiunto: ' + nome); }
+    try { const p = await salvaVideoYT(casa, {id, nome, parole}); libreria.unshift(p); vai('finestre'); avviso('Aggiunto: ' + nome); }
     catch(e) { avviso(e.message, true); }
   },
   stile: v => { imp.stile = v; salvaImp(); disegnaCrea(); },
