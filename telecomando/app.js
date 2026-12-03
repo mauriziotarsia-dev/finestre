@@ -9,7 +9,7 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp
 const leggi = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch(e) { return d; } };
 const scrivi = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) {} };
 const euro = n => (n < .1 ? n.toFixed(3) : n.toFixed(2)).replace('.', ',') + ' $';
-const VERSIONE = '7.02';
+const VERSIONE = '7.03';
 /* 8/11 · l'app si aggiorna da sola (Maurizio: «vedo ancora il quadrato con la doppia finestra»: sul telefono restava la
    versione vecchia anche dopo averla chiusa). Quando torna in primo piano, e ogni 10 minuti, chiede al server quale
    app.js c'è adesso; se è un'altra, ricarica (mai mentre un lavoro AI è in corso) */
@@ -662,8 +662,8 @@ function disegnaFinestre(){
         <div class="eroe-testo"><b id="nomeInOnda">—</b><small id="sottoInOnda"></small></div>
         <button class="eroe-intero" data-fai="schermoIntero" data-v="tv" aria-label="Guarda a tutto schermo">${icona('schermo', 16)}<span>Tutto schermo</span></button>
       </div>
-      <!-- 3/12 · le Scene (Maurizio: «B»): immagine e suono insieme, un tocco -->
-      <div class="sezione sez-scene"><h2 class="titolo">${icona('stella', 16)}Scene<small>immagine e suono insieme</small><button class="link-piccolo" data-fai="scenaGestisci">Togli</button></h2><div class="striscia-paesaggi" id="stripScene"></div></div>
+      <!-- 3/12 · Maurizio: «Le scene le metterei in basso, invertendo coi paesaggi» -->
+      <div class="sezione">${titolo('quadro', 'Paesaggi', 'ritocca quello in onda per i dettagli')}<div class="striscia-paesaggi" id="stripPaesaggi"></div></div>
       <div class="rapide in-riga">
         <button class="btn due-righe" data-fai="accendi" id="btnAccendi"></button>
         <button class="btn due-righe" data-fai="musicaOnOff" id="btnMusica"></button>
@@ -677,7 +677,8 @@ function disegnaFinestre(){
           <div id="rigaIntensita">${cursore('intensita', 'goccia', 'Intensità', 0, 100, Math.round(intensitaVista() * 100), Math.round(intensitaVista() * 100) + '%')}</div>
         </div></div>
       <div class="sezione">${titolo('scintilla', 'Effetti')}<div class="pads c6" id="sceltaEffetti">${pad('lampo', 'lampo', 'lampo', 'Lampo', false, 38)}${EFFETTI.map(([v, med, t]) => pad('effetto', v, med, v === 'nebbia' && scena.nebbiaSale ? 'Fai scendere la nebbia' : t, v === 'nebbia' && !!scena.nebbiaSale, 38)).join('')}</div></div>
-      <div class="sezione">${titolo('quadro', 'Paesaggi', 'ritocca quello in onda per i dettagli')}<div class="striscia-paesaggi" id="stripPaesaggi"></div></div>`;   /* 8/11: il vento va col tempo (calmo con sereno e nebbia, brezza con nuvoloso, pioggia e neve, forte col temporale); la luce sta in Impostazioni → Avanzate */
+      <!-- 3/12 · le Scene (Maurizio: «B»): immagine e suono insieme, un tocco; in fondo dal 3/12 sera -->
+      <div class="sezione sez-scene"><h2 class="titolo">${icona('stella', 16)}Scene<small>immagine e suono insieme</small><button class="link-piccolo" data-fai="scenaGestisci">Togli</button></h2><div class="striscia-paesaggi" id="stripScene"></div></div>`;   /* 8/11: il vento va col tempo (calmo con sereno e nebbia, brezza con nuvoloso, pioggia e neve, forte col temporale); la luce sta in Impostazioni → Avanzate */
     anteprimaFrame = $('#anteprimaFrame');
     anteprimaFrame.onload = () => { anteprimaPronta = true; impaginaAnteprima(); postaAnteprima({tipo:'scena', scena}); };
     anteprimaTvFrame = $('#anteprimaTvFrame');
