@@ -12,7 +12,32 @@
       musica:{brani:[{id,url,titolo}], i, casuale, acceso}|null, volMusica, volEffetti}
    ═══════════════════════════════════════════════════════════════════════════ */
 const BARD_PRED = {rev:0, dove:'stanza', audio:true, tempo:{acceso:true, volume:.6}, registrazioni:{}, sottofondo:null, volSottofondo:.6,
-  musica:null, volMusica:.5, volEffetti:.8, vita:{acceso:true, volume:.55}, suoniVita:{}};
+  musica:null, volMusica:.5, volEffetti:.8, vita:{acceso:true, volume:.55}, suoniVita:{}, sottofondoAuto:true, sottofondiAuto:{}};
+/* ⚠ 3/12 · IL SOTTOFONDO LO SCEGLIE IL PAESAGGIO (Maurizio, revisione dell'app: «B», le Scene). Con sottofondoAuto (di solito)
+   il sottofondo viene dalle parole del paesaggio in onda: grotta, cripta, abbazia o castello al chiuso; mercato, porto o
+   accampamento all'aperto. La taverna ha già la sua sala fra i suoni del paesaggio (se manca, il sottofondo «Taverna»);
+   la deserta e la taverna di notte niente. Scelto a mano in Bard (sottofondoAuto:false) vale quello, finché si cambia paesaggio.
+   sottofondiAuto: {id: voce} di tutti i sottofondi della stanza, li mette il telefono */
+function bardSottofondoAuto(sc, ora, suoniVita){
+  if (!sc || sc.acceso === false || sc.yt) return null;
+  const p = bardParole(sc), dentro = /\binterno\b/.test(p);
+  if (dentro){
+    if (/\b(grotta|caverna|miniera)\b/.test(p)) return 'd-grotta';
+    if (/\b(cripta|catacomb[ae]|tomba)\b/.test(p)) return 'd-cripta';
+    if (/\b(abbazia|chiesa|cattedrale|monastero|cappella)\b/.test(p)) return 'd-abbazia';
+    if (/\b(castello|salone|trono|reggia)\b/.test(p)) return 'd-castello';
+    if (/\b(taverna|locanda|osteria)\b/.test(p)){
+      if (/\bdeserta\b/.test(p) || ora === 'notte') return null;
+      return suoniVita && suoniVita['taverna-sala'] && suoniVita['taverna-sala'].length ? null : 'd-taverna';
+    }
+    return null;
+  }
+  if (/\bmercato\b/.test(p)) return 'd-mercato';
+  if (/\b(porto|molo|banchina)\b/.test(p)) return 'd-porto';
+  if (/\baccampamento\b/.test(p)) return 'd-accampamento';
+  return null;
+}
+const bardSottofondoAdesso = (s, sc, ora) => s.sottofondoAuto === false ? s.sottofondo : ((s.sottofondiAuto || {})[bardSottofondoAuto(sc, ora, s.suoniVita)] || null);
 
 /* ═══ 13/11 · I SUONI DEL PAESAGGIO (Maurizio: «abbiamo sviluppato pesantemente Illusionist, mentre Bard è primordiale»)
    Come la vita del paesaggio di Illusionist (js/vita.js), ma da sentire: partono da soli e seguono quello che si vede.
@@ -406,7 +431,7 @@ class LettoreBard {
   }
   /* il sottofondo: con più registrazioni ne cambia una ogni 4-8 minuti, con la dissolvenza (13/11) */
   _sottofondo(){
-    const so = this.stato.sottofondo;
+    const so = bardSottofondoAdesso(this.stato, this.scena, this._oraScena());
     if (!this.attivo || !this.ctx) return;
     const urls = so ? this._lista(so.varianti && so.varianti.length ? so.varianti : so.url) : [];
     for (const k of Object.keys(this.scelte || {})) if (k.startsWith('f-') && (!so || k !== 'f-' + so.id)) delete this.scelte[k];

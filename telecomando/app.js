@@ -9,7 +9,7 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp
 const leggi = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch(e) { return d; } };
 const scrivi = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) {} };
 const euro = n => (n < .1 ? n.toFixed(3) : n.toFixed(2)).replace('.', ',') + ' $';
-const VERSIONE = '6.96';
+const VERSIONE = '6.97';
 /* 8/11 · l'app si aggiorna da sola (Maurizio: «vedo ancora il quadrato con la doppia finestra»: sul telefono restava la
    versione vecchia anche dopo averla chiusa). Quando torna in primo piano, e ogni 10 minuti, chiede al server quale
    app.js c'è adesso; se è un'altra, ricarica (mai mentre un lavoro AI è in corso) */
@@ -278,7 +278,7 @@ async function avviaAccesso(){
     accessoStato = 'ok';
   } catch(e) { accessoStato = e.message; }
   if (scheda === 'impostazioni') disegnaImpostazioni();
-  if (CASA_PRIVATA && bardLibStato !== 'ok'){ bardLibStato = 'da caricare'; if (scheda === 'bard') disegnaBard(); else caricaBard(); }
+  if (CASA_PRIVATA && bardLibStato !== 'ok'){ bardLibStato = 'da caricare'; if (scheda === 'bard' || scheda === 'impostazioni') disegnaBard(); else caricaBard(); }
   if (!account && !casaPrivata && (!casa || !leggi('atm-benvenuto-visto', false))) apriBenvenuto();
   else if (account && casa && !casaPrivata && !leggi('atm-benvenuto-visto', false)) apriBenvenuto();
   else if (casaPrivata && codiceArrivato){ const c = codiceArrivato; codiceArrivato = null; sessionStorage.removeItem('atm-codice-arrivato'); confermaAggiunta(c); }
@@ -497,7 +497,7 @@ function cartaInOnda(){
   const img = p ? (p.yt ? `https://i.ytimg.com/vi/${encodeURIComponent(p.yt)}/hqdefault.jpg` : miniDi(p.immagini, 'giorno')) : '';
   const viva = canale.pronto && Date.now() - collegate < 45000;
   const stato = !canale.pronto ? 'collego…' : !viva ? 'gli schermi non rispondono' : comandaDM() ? 'in mano a DMaster' : scena.acceso ? 'in onda' : 'spente';
-  const suoni = inSerata() ? 'serata in corso' : bardStato.sottofondo ? bardStato.sottofondo.titolo : (bardStato.musica && bardStato.musica.acceso ? 'musica' : '');
+  const so = sottofondoAdesso(), suoni = inSerata() ? 'serata in corso' : bardStato.audio === false ? 'suoni muti' : so ? so.titolo : (bardStato.musica && bardStato.musica.acceso ? 'musica' : '');
   const nome = p ? p.nome : scena.yt ? 'Video di YouTube' : scena.immagini ? 'Paesaggio' : 'Nessun paesaggio';
   const sotto = [NOME_ORA[scena.ora], ((METEO.find(m => m[0] === scena.meteo) || [,,''])[2]).toLowerCase(), suoni].filter(Boolean).join(' · ');
   return `${img ? `<img class="foto" alt="" src="${esc(img)}">` : `<span class="tondo" style="display:block;line-height:0">${medaglione('finestra', 58)}</span>`}
@@ -662,11 +662,12 @@ function disegnaFinestre(){
         <div class="eroe-testo"><b id="nomeInOnda">—</b><small id="sottoInOnda"></small></div>
         <button class="eroe-intero" data-fai="schermoIntero" data-v="tv" aria-label="Guarda a tutto schermo">${icona('schermo', 16)}<span>Tutto schermo</span></button>
       </div>
+      <!-- 3/12 · le Scene (Maurizio: «B»): immagine e suono insieme, un tocco -->
+      <div class="sezione sez-scene"><h2 class="titolo">${icona('stella', 16)}Scene<small>immagine e suono insieme</small><button class="link-piccolo" data-fai="scenaGestisci">Togli</button></h2><div class="striscia-paesaggi" id="stripScene"></div></div>
       <div class="rapide in-riga">
         <button class="btn" data-fai="accendi" id="btnAccendi">${icona('accensione', 20)}<span>Accese</span></button>
-        <button class="btn" data-fai="lampo">${icona('fulmine', 20)}<span>Lampo</span></button>
-        <button class="btn" data-fai="apriScheda" data-v="paesaggi">${icona('quadro', 20)}<span>Paesaggi</span></button>
         <button class="btn" data-fai="suoni" id="btnSuoni">${icona('altoparlante', 20)}<span>Suoni</span></button>
+        <button class="btn" data-fai="apriScheda" data-v="paesaggi">${icona('quadro', 20)}<span>Paesaggi</span></button>
       </div>
       <button class="riga-lavori" data-fai="apriLavori" id="rigaLavori" hidden>${icona('pennello', 20)}<span><b>Lavori AI</b><small id="rigaLavoriDice">—</small></span>${icona('destra', 18)}</button>
       <div class="sezione">${titolo('orologio', 'Ora')}<div class="pads c5" id="sceltaOra">${ORE.map(([v, , t]) => pad('ora', v, v, t, false, 40)).join('')}</div></div>
@@ -676,7 +677,7 @@ function disegnaFinestre(){
         <div class="pannello" id="pannelloTempo" style="margin-top:10px">
           <div id="rigaIntensita">${cursore('intensita', 'goccia', 'Intensità', 0, 100, Math.round(intensitaVista() * 100), Math.round(intensitaVista() * 100) + '%')}</div>
         </div></div>
-      <div class="sezione">${titolo('scintilla', 'Effetti')}<div class="pads c5" id="sceltaEffetti">${EFFETTI.map(([v, med, t]) => pad('effetto', v, med, v === 'nebbia' && scena.nebbiaSale ? 'Fai scendere la nebbia' : t, v === 'nebbia' && !!scena.nebbiaSale, 38)).join('')}</div></div>
+      <div class="sezione">${titolo('scintilla', 'Effetti')}<div class="pads c6" id="sceltaEffetti">${pad('lampo', 'lampo', 'lampo', 'Lampo', false, 38)}${EFFETTI.map(([v, med, t]) => pad('effetto', v, med, v === 'nebbia' && scena.nebbiaSale ? 'Fai scendere la nebbia' : t, v === 'nebbia' && !!scena.nebbiaSale, 38)).join('')}</div></div>
       <div class="sezione">${titolo('quadro', 'Paesaggi')}<div class="striscia-paesaggi" id="stripPaesaggi"></div></div>`;   /* 8/11: il vento va col tempo (calmo con sereno e nebbia, brezza con nuvoloso, pioggia e neve, forte col temporale); la luce sta in Impostazioni → Avanzate */
     anteprimaFrame = $('#anteprimaFrame');
     anteprimaFrame.onload = () => { anteprimaPronta = true; impaginaAnteprima(); postaAnteprima({tipo:'scena', scena}); };
@@ -733,7 +734,7 @@ function aggiornaFinestre(){
     s.querySelectorAll('[data-fai="luceTaverna"]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === 'scuri' ? !!scena.scuri : lu[b.dataset.v] !== 0))); }
   const vv = ventoVicino(scena.vento);
   s.querySelectorAll('[data-fai="vento"]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.v === '' ? null : +b.dataset.v) === vv)));
-  disegnaStrip();
+  disegnaStrip(); disegnaScene();
   $('#rigaIntensita').hidden = scena.meteo === 'sereno'; $('#pannelloTempo').hidden = scena.meteo === 'sereno';
   /* 9/11: l'intensità segue la scena anche quando la cambia un altro telefono o la riprendo dagli schermi */
   mostraIntensita();
@@ -1002,7 +1003,9 @@ function disegnaEditorFumo(){
   foglioAperto = E.p.id;
 }
 function mostraPaesaggio(p){
+  const prima = scena.paesaggio;
   cambia(Object.assign(scenaDi(p), {acceso:true}));
+  if (prima !== p.id) ambienteSegue();
   avviso('In onda: ' + p.nome);
   if (scheda === 'paesaggi') disegnaPaesaggi();
 }
@@ -2302,8 +2305,8 @@ async function bardTogliFile(nomi){
   if (error) throw new Error(error.message);
 }
 async function caricaBard(){
-  if (!CASA_PRIVATA && !casa){ bardLibStato = 'Collega il telefono alla tua stanza (Impostazioni → Stanza e schermi) per usare Bard.'; if (scheda === 'bard') disegnaBard(); return; }
-  bardLibStato = 'carico'; if (scheda === 'bard') disegnaBard();
+  if (!CASA_PRIVATA && !casa){ bardLibStato = 'Collega il telefono alla tua stanza (Impostazioni → Stanza e schermi) per usare Bard.'; if (scheda === 'bard' || scheda === 'impostazioni') disegnaBard(); return; }
+  bardLibStato = 'carico'; if (scheda === 'bard' || scheda === 'impostazioni') disegnaBard();
   try {
     bardLib = (await bardElencoFile()).map(f => Object.assign(bardDaNome(f.nome), {url: f.url})).filter(x => x.url).sort((a, b) => a.titolo.localeCompare(b.titolo, 'it'));
     bardLibStato = 'ok';
@@ -2313,20 +2316,23 @@ async function caricaBard(){
     bardStato.registrazioni = Object.fromEntries(bardDi('tempo').map(x => [x.id, x.url]));
     const vitaPrima = JSON.stringify(bardStato.suoniVita || {});
     bardStato.suoniVita = Object.fromEntries(bardDi('vita').map(x => [x.id, x.varianti]));
+    const autoPrima = JSON.stringify(Object.keys(bardStato.sottofondiAuto || {}).sort());
+    bardStato.sottofondiAuto = Object.fromEntries(bardDi('sottofondo').map(x => [x.id, voceBard(x)]));
     lettore.applica(bardStato);
     /* suoni del paesaggio nuovi (appena preparati): anche il TV li deve avere */
-    if (JSON.stringify(bardStato.suoniVita) !== vitaPrima && !inSerata()) mandaBard({}, true);
+    if ((JSON.stringify(bardStato.suoniVita) !== vitaPrima || JSON.stringify(Object.keys(bardStato.sottofondiAuto).sort()) !== autoPrima) && !inSerata()) mandaBard({}, true);
   } catch(e) { bardLibStato = e.message; }
-  if (scheda === 'bard') disegnaBard();
+  if (scheda === 'bard' || scheda === 'impostazioni') disegnaBard();
   if (scheda === 'finestre') aggiornaFinestre();   /* 2/12: il tasto Suoni */
 }
 let invioBard = null;
-const suoniAccesi = () => bardStato.audio !== false && !!((bardStato.vita && bardStato.vita.acceso) || (bardStato.tempo && bardStato.tempo.acceso) || bardStato.sottofondo || (bardStato.musica && bardStato.musica.acceso));
+const suoniAccesi = () => bardStato.audio !== false && !!((bardStato.vita && bardStato.vita.acceso) || (bardStato.tempo && bardStato.tempo.acceso) || sottofondoAdesso() || (bardStato.musica && bardStato.musica.acceso));
 function mandaBard(parte, piano = false){
   if (inSerata()){ avviso('Serata in corso: i suoni li comanda DMaster', true); return false; }
   Object.assign(bardStato, parte || {});
   bardStato.registrazioni = Object.fromEntries(bardDi('tempo').map(x => [x.id, x.url]));
   if (bardLibStato === 'ok') bardStato.suoniVita = Object.fromEntries(bardDi('vita').map(x => [x.id, x.varianti]));
+  if (bardLibStato === 'ok') bardStato.sottofondiAuto = Object.fromEntries(bardDi('sottofondo').map(x => [x.id, voceBard(x)]));   /* 3/12: il sottofondo che sceglie il paesaggio */
   bardStato.rev = Date.now();
   scrivi('bard-stato', bardStato);
   lettore.applica(bardStato); lettore.imposta({qui: suonoQui()});
@@ -2338,50 +2344,141 @@ function prendiBard(st){
   if (!st || (st.rev || 0) <= (bardStato.rev || 0)) return;
   bardStato = Object.assign({}, BARD_PRED, st); scrivi('bard-stato', bardStato);
   lettore.applica(bardStato); lettore.imposta({qui: suonoQui()});
-  if (scheda === 'bard') disegnaBard();
+  if (scheda === 'bard' || scheda === 'impostazioni') disegnaBard();
 }
 
-/* ── le atmosfere pronte (1/11): sottofondo + musica + tempo (+ ora e tempo delle finestre) con un nome, un tocco.
-   Stanno nello stato di Bard (bardStato.atmosfere): le vedono tutti i telefoni, DMaster e il TV. */
-/* il medaglione di un'atmosfera: il tempo o l'ora delle finestre se li porta, se no dal nome */
-function medAtmosfera(a){
-  if (a.finestre && a.finestre.meteo && a.finestre.meteo !== 'sereno') return MED_METEO[a.finestre.meteo] || 'pioggia';
-  if (a.finestre && a.finestre.ora && a.finestre.ora !== 'vera') return a.finestre.ora;
-  return medaglioneDaNome(a.nome, a.finestre ? 'giorno' : 'sottofondo');
+/* ═══ 3/12 · LE SCENE (Maurizio, revisione dell'app: «B»). Una scena = paesaggio + ora + tempo + luci + musica (+ un sottofondo
+   in più, se serve): un tocco in cima a Illusionist e cambiano immagine e suono insieme. Prendono il posto delle «atmosfere»
+   di Bard (1/11) e stanno nello stesso posto (bardStato.atmosfere), così le vedono tutti i telefoni, DMaster e il TV.
+   Le scene senza paesaggio («solo suoni»: grotta, cripta, battaglia…) non toccano le finestre.
+   Campi: {id, nome, pid (id del paesaggio), parola (per trovarlo in un'altra stanza), finestre:{ora, meteo, intensita, luci,
+   scuri}, sottofondo (id: scelto a mano; se manca lo sceglie il paesaggio), musica:{id, casuale}|null, vita, tempo, med} */
+const SCENE_PRONTE = [
+  {id:'s-taverna', nome:'Taverna di sera', pid:'mwfposy3', parola:'locanda', finestre:{ora:'tramonto', meteo:'sereno'}, musica:{id:'d-allegra'}},
+  {id:'s-deserta', nome:'Taverna deserta', pid:'mwqwluq2', parola:'deserta', finestre:{ora:'notte', meteo:'sereno', luci:{c:1, t:1, l:1}, scuri:false}, musica:{id:'d-notte'}},
+  {id:'s-abbazia', nome:'Abbazia all\'alba', pid:'mvuk9h6v', parola:'abbazia', finestre:{ora:'alba', meteo:'nebbia', intensita:.6}, musica:{id:'d-sacro'}},
+  {id:'s-citta', nome:'Mercato in città', pid:'mvuhpg8n', parola:'citta', finestre:{ora:'giorno', meteo:'sereno'}, sottofondo:'d-mercato', musica:{id:'d-festa'}},
+  {id:'s-viaggio', nome:'In viaggio', pid:'mvsmam8v', parola:'valle', finestre:{ora:'giorno', meteo:'sereno'}, musica:{id:'d-viaggio'}},
+  {id:'s-tempesta', nome:'Tempesta', pid:'mvsmam8v', parola:'castello', finestre:{ora:'notte', meteo:'temporale', intensita:.8}, musica:{id:'d-mistero'}},
+  {id:'s-notte', nome:'Notte nella valle', pid:'mvsmam8v', parola:'valle', finestre:{ora:'notte', meteo:'nebbia', intensita:.5}, musica:{id:'d-notte'}},
+  {id:'s-battaglia', nome:'Battaglia', med:'spade', musica:{id:'d-battaglia'}},
+  {id:'s-grotta', nome:'Nella grotta', med:'grotta', sottofondo:'d-grotta', musica:{id:'d-mistero'}, vita:false, tempo:false},
+  {id:'s-cripta', nome:'Cripta', med:'candela', sottofondo:'d-cripta', musica:{id:'d-mistero'}, vita:false, tempo:false},
+  {id:'s-castello', nome:'Festa al castello', med:'castello', sottofondo:'d-castello', musica:{id:'d-festa'}, vita:false, tempo:false},
+];
+/* il paesaggio di una scena: il suo id; se in questa stanza non c'è, il primo con la sua parola (all'aperto o al chiuso come lui);
+   le atmosfere di prima avevano solo la parola («taverna») */
+function paesaggioDiScena(a){
+  if (!a) return null;
+  const perId = a.pid && libreria.find(x => x.id === a.pid); if (perId) return perId;
+  if (a.parola) return libreria.find(x => !x.yt && (x.parole || []).includes(a.parola)) || null;
+  if (a.paesaggio) return libreria.find(x => eInterno(x) && (x.parole || []).includes(a.paesaggio)) || null;
+  return null;
 }
-function atmosferaDiAdesso(nome, conFinestre){
+const sceneMie = () => (bardStato.atmosfere || []);
+const sceneTutte = () => { const mie = sceneMie(), via = new Set(bardStato.sceneTolte || []);
+  return [...mie, ...SCENE_PRONTE.filter(a => !via.has(a.id) && !mie.some(x => x.id === a.id) && (!a.pid || paesaggioDiScena(a)))]; };
+const sceneDi = id => sceneTutte().find(x => x.id === id) || SCENE_PRONTE.find(x => x.id === id) || sceneMie().find(x => x.id === id);
+const nomeBrano = id => { const d = BARD_DOTAZIONE.musica.find(x => x.id === id), b = bardDi('musica').find(x => x.id === id); return (b && b.titolo) || (d && d.nome) || ''; };
+/* la riga sotto il nome: «notte · Taverna allegra» (o «solo suoni») */
+function sottoScena(a){
+  const p = paesaggioDiScena(a), f = a.finestre || {};
+  const parti = p ? [NOME_ORA[f.ora] || 'come fuori', f.meteo && f.meteo !== 'sereno' ? ((METEO.find(m => m[0] === f.meteo) || [,,''])[2]).toLowerCase() : ''] : ['solo suoni'];
+  if (a.musica && a.musica.id) parti.push(nomeBrano(a.musica.id).toLowerCase());
+  return parti.filter(Boolean).join(' · ');
+}
+/* è la scena in onda? (paesaggio, ora e tempo uguali) */
+function scenaInOnda(a){
+  const p = paesaggioDiScena(a), f = a.finestre || {};
+  if (!p) return false;
+  return scena.paesaggio === p.id && (scena.ora || 'vera') === (f.ora || 'vera') && (scena.meteo || 'sereno') === (f.meteo || 'sereno');
+}
+function cartaScena(a){
+  const p = paesaggioDiScena(a), f = a.finestre || {}, o = !f.ora || f.ora === 'vera' ? 'giorno' : f.ora;
+  const img = p && !p.yt ? (miniDi(p.immagini, o) || miniDi(p.immagini, 'giorno')) : p && p.yt ? `https://i.ytimg.com/vi/${encodeURIComponent(p.yt)}/hqdefault.jpg` : '';
+  return `<button class="mini-paes carta-scena${img ? '' : ' solo'}" data-fai="scena" data-v="${esc(a.id)}" aria-pressed="${scenaInOnda(a)}">${img ? `<img alt="" loading="lazy" src="${esc(img)}">` : `<span class="tondo">${medaglione(a.med || medaglioneDaNome(a.nome, 'sottofondo'), 46)}</span>`}<span>${esc(a.nome)}<small>${esc(sottoScena(a))}</small></span></button>`;
+}
+let firmaScene = '';
+function disegnaScene(){
+  const el = $('#stripScene'); if (!el) return;
+  const tutte = sceneTutte();
+  const firma = JSON.stringify([tutte.map(a => [a.id, a.nome, sottoScena(a), scenaInOnda(a)]), libreriaStato, bardLibStato]);
+  if (firma === firmaScene) return; firmaScene = firma;
+  el.innerHTML = tutte.map(cartaScena).join('') + `<button class="mini-paes carta-scena nuovo" data-fai="scenaNuova">${icona('piu', 20)}<span>Salva questa scena</span></button>`;
+}
+function applicaScena(a){
+  const p = paesaggioDiScena(a), f = a.finestre || null, inOnda = libreria.find(x => x.id === scena.paesaggio);
+  /* le finestre: il paesaggio della scena con la sua ora, il suo tempo e le sue luci; una scena «solo suoni» non le tocca
+     (le atmosfere di prima senza paesaggio cambiano ora e tempo solo all'aperto: nella taverna non piove) */
+  const fin = f ? Object.fromEntries(Object.entries({ora: f.ora || 'vera', meteo: f.meteo || 'sereno', intensita: f.intensita, luci: f.luci, scuri: f.scuri}).filter(([, v]) => v != null)) : null;
+  if (fin) Object.assign(fin, {nebbiaSale: false, nebbiaSaleK0: 0});
+  if (comandaDM()) { if (p || fin) avviso('Le finestre sono in mano a DMaster: cambio solo i suoni', true); }
+  else if (p) cambia(Object.assign(scenaDi(p), {acceso: true}, fin || {}));
+  else if (fin && !eInterno(inOnda)) cambia(Object.assign({acceso: true}, fin));
+  /* i suoni: l'ambiente segue l'immagine; il sottofondo della scena, se ne ha uno, vale al posto di quello del paesaggio */
+  const brani = bardDi('musica').map(voceBard), sott = a.sottofondo && bardDi('sottofondo').find(x => x.id === a.sottofondo);
+  const i = a.musica ? brani.findIndex(b => b.id === a.musica.id) : -1;
+  const ok = mandaBard({sottofondoAuto: !sott, sottofondo: voceBard(sott) || null,
+    vita: Object.assign({volume: .55}, bardStato.vita, {acceso: a.vita !== false}),
+    tempo: Object.assign({volume: .6}, bardStato.tempo, {acceso: a.tempo !== false}),
+    musica: i >= 0 ? {acceso: true, casuale: !!(a.musica && a.musica.casuale), i, brani} : Object.assign({}, bardStato.musica || {}, {acceso: false, brani})});
+  if (ok && i >= 0) bardOra = {i, id: brani[i].id};
+  const manca = [a.sottofondo && !sott ? 'il sottofondo' : '', a.musica && a.musica.id && i < 0 ? 'la musica' : ''].filter(Boolean);
+  if (manca.length && ok) avviso('Scena: ' + a.nome + ' · manca ' + manca.join(' e ') + ' (Impostazioni → Suoni della stanza)', true);
+  else if (ok || p || fin) avviso('Scena: ' + a.nome + (ok && bardStato.audio === false ? ' · i suoni sono spenti' : ''));
+  firmaScene = ''; disegnaScene();
+  if (scheda === 'bard' || scheda === 'impostazioni') disegnaBard();
+}
+/* la scena di adesso, per «Salva questa scena» */
+function scenaDiAdesso(nome, soloSuoni){
   const m = bardStato.musica || {}, brani = bardDi('musica'), ora = bardOra && brani.find(b => b.id === bardOra.id);
-  return {id: Date.now().toString(36), nome: String(nome).trim().slice(0, 30),
-    sottofondo: bardStato.sottofondo ? bardStato.sottofondo.id : null,
+  const p = !soloSuoni && libreria.find(x => x.id === scena.paesaggio);
+  const a = {id: 'm' + Date.now().toString(36), nome: String(nome).trim().slice(0, 30),
+    sottofondo: bardStato.sottofondoAuto === false && bardStato.sottofondo ? bardStato.sottofondo.id : null,
     musica: m.acceso ? {id: ora ? ora.id : (m.brani && m.brani[m.i || 0] ? m.brani[m.i || 0].id : null), casuale: !!m.casuale} : null,
-    tempo: !!(bardStato.tempo && bardStato.tempo.acceso), vita: vitaOn(),
-    finestre: conFinestre ? {meteo: scena.meteo || 'sereno', ora: scena.ora || 'vera'} : null};
+    tempo: !!(bardStato.tempo && bardStato.tempo.acceso), vita: vitaOn(), finestre: null};
+  if (p){ a.pid = p.id; a.parola = (p.parole || [])[0] || null;
+    a.finestre = {ora: scena.ora || 'vera', meteo: scena.meteo || 'sereno', intensita: scena.intensita ?? .75};
+    if (haInterruttori(p)){ a.finestre.luci = Object.assign({t: 1, l: 1, c: 1}, scena.luci || {}); a.finestre.scuri = !!scena.scuri; } }
+  else a.med = medaglioneDaNome(a.nome, 'sottofondo');
+  return a;
 }
-function applicaAtmosfera(a){
-  /* con la taverna nelle finestre la sala si sente dai suoni del paesaggio: il sottofondo della taverna non serve */
-  const conSala = !!(a.paesaggio && libreria.some(x => eInterno(x) && x.parole.includes(a.paesaggio)) && bardDi('vita').some(x => x.id === 'taverna-sala'));
-  const brani = bardDi('musica').map(voceBard), sott = !conSala && a.sottofondo && bardDi('sottofondo').find(x => x.id === a.sottofondo);
-  const i = a.musica ? Math.max(0, brani.findIndex(b => b.id === a.musica.id)) : 0;
-  /* 13/11: al chiuso (taverna, grotta, cripta…) i suoni del paesaggio tacciono; all'aperto si accendono */
-  const ok = mandaBard({sottofondo: voceBard(sott) || null, tempo: Object.assign({volume: .6}, bardStato.tempo, {acceso: !!a.tempo}),
-    ...(a.vita == null ? {} : {vita: Object.assign({volume: .55}, bardStato.vita, {acceso: !!a.vita || !!(a.paesaggio && libreria.some(x => eInterno(x) && x.parole.includes(a.paesaggio)))})}),
-    musica: a.musica && brani.length ? {acceso: true, casuale: !!a.musica.casuale, i, brani} : Object.assign({}, bardStato.musica || {}, {acceso: false, brani})});
-  if (!ok) return;
-  /* 13/11: «Taverna di sera» mostra anche la taverna nelle finestre, se c'è (un interno con la parola «taverna») */
-  const dentro = a.paesaggio && libreria.find(x => eInterno(x) && x.parole.includes(a.paesaggio));
-  if (dentro && !comandaDM()){ mostraPaesaggio(dentro); if (a.finestre) cambia({ora: a.finestre.ora, acceso: true}); }
-  else if (a.finestre){ if (comandaDM()) avviso('Le finestre sono in mano a DMaster: cambio solo i suoni', true); else cambia({meteo: a.finestre.meteo, ora: a.finestre.ora, acceso: true}); }
-  if (a.sottofondo && !sott && !conSala) avviso('Il sottofondo di «' + a.nome + '» non è più nella stanza', true); else avviso('Atmosfera: ' + a.nome);
-  disegnaBard();
+function apriSalvaScena(){
+  const p = libreria.find(x => x.id === scena.paesaggio), m = bardStato.musica || {};
+  const brano = m.acceso && bardOra ? nomeBrano(bardOra.id) : '';
+  const cosa = [p ? p.nome : '', NOME_ORA[scena.ora] || 'come fuori', ((METEO.find(x => x[0] === scena.meteo) || [,,'sereno'])[2]).toLowerCase(), brano ? 'musica «' + brano + '»' : 'senza musica'].filter(Boolean).join(' · ');
+  apriFoglio(`<h3 class="foglio-titolo">Salva questa scena</h3>
+    <p class="nota" style="margin-top:0">Come è adesso: ${esc(cosa)}${bardStato.sottofondoAuto === false && bardStato.sottofondo ? ' · sottofondo «' + esc(bardStato.sottofondo.titolo) + '»' : ''}. Con un tocco la ritrovi, immagine e suono insieme.</p>
+    <label class="campo"><span>Nome</span><input id="scenaNome" maxlength="30" placeholder="es. Arrivo alla locanda, Notte di tempesta"></label>
+    <div class="pannello" style="padding:2px 14px">${interruttore('scenaSolo', 'altoparlante', 'Solo i suoni', 'Non cambia il paesaggio: per grotte, cripte, battaglie', !p)}</div>
+    <button class="btn oro piena" style="margin-top:12px" data-fai="scenaSalva">${icona('spunta', 18)}Salva</button>`);
+  foglioAperto = 'scena-salva';
 }
-function apriSalvaAtmosfera(){
-  const fin = `${NOME_ORA[scena.ora] || 'come fuori'} · ${((METEO.find(m => m[0] === scena.meteo) || [,,'sereno'])[2]).toLowerCase()}`;
-  apriFoglio(`<h3 class="foglio-titolo">Salva l'atmosfera di adesso</h3>
-    <p class="nota" style="margin-top:0">Sottofondo, musica e suoni del tempo come sono ora; con un tocco la ritrovi.</p>
-    <label class="campo"><span>Nome</span><input id="atmNome" maxlength="30" placeholder="es. Taverna, Viaggio, Notte di tempesta"></label>
-    <div class="pannello" style="padding:2px 14px">${interruttore('atmFin', 'bifora', 'Anche le finestre', 'Ora e tempo come adesso: ' + fin, false)}</div>
-    <button class="btn oro piena" style="margin-top:12px" data-fai="atmSalva">${icona('spunta', 18)}Salva</button>`);
-  foglioAperto = 'atm-salva';
+function apriGestisciScene(){
+  const mie = sceneMie(), via = new Set(bardStato.sceneTolte || []);
+  apriFoglio(`<h3 class="foglio-titolo">Le scene</h3>
+    <ul class="membri">${sceneTutte().map(a => `<li><span><b>${esc(a.nome)}</b><small>${esc(sottoScena(a))}${mie.some(x => x.id === a.id) ? ' · tua' : ''}</small></span><button class="btn piccolo pericolo" data-fai="scenaTogli" data-v="${esc(a.id)}">Togli</button></li>`).join('')}</ul>
+    ${via.size ? `<button class="btn piena" style="margin-top:10px" data-fai="sceneRimetti">${icona('ricarica', 18)}Rimetti le scene pronte (${via.size})</button>` : ''}
+    <p class="nota">Per cambiare una scena: mettila in onda, sistema immagine e suoni, poi «Salva questa scena» con lo stesso nome.</p>`);
+  foglioAperto = 'scene';
+}
+/* il sottofondo che suona adesso (quello del paesaggio, o quello scelto a mano) */
+const sottofondoAdesso = () => bardSottofondoAdesso(bardStato, scena, !scena.ora || scena.ora === 'vera' ? oraVera() : scena.ora);
+function apriSceltaSottofondo(){
+  const auto = bardStato.sottofondoAuto !== false, so = bardStato.sottofondo, adesso = sottofondoAdesso();
+  apriFoglio(`<h3 class="foglio-titolo">Sottofondo</h3>
+    <p class="nota" style="margin-top:0">Di solito lo sceglie il paesaggio (grotta, cripta, mercato, porto…). Qui puoi metterne uno a mano: vale finché cambi paesaggio.</p>
+    <div class="pannello" style="padding:2px 14px">${interruttore('bardSottAuto', 'quadro', 'Lo sceglie il paesaggio', auto ? (adesso ? 'Adesso: ' + adesso.titolo : 'Adesso nessuno: il paesaggio ha già i suoi suoni') : 'Tocca per tornare automatico', auto)}</div>
+    <div class="pads c5" style="margin-top:12px">${bardDi('sottofondo').map(x => pad('bardSott', x.id, medDi(x), x.titolo, !auto && !!(so && so.id === x.id), 40)).join('')}
+      ${pad('bardSott', '', 'spente', 'Nessuno', !auto && !so, 40)}</div>`);
+  foglioAperto = 'sottofondo';
+}
+/* 3/12 · cambiare paesaggio a mano rimette l'ambiente a seguire l'immagine (suoni del paesaggio, del tempo e il suo sottofondo) */
+function ambienteSegue(){
+  if (inSerata() || comandaDM()) return;
+  const t = bardStato.tempo || {};
+  if (bardStato.sottofondoAuto === false || !vitaOn() || !t.acceso)
+    mandaBard({sottofondoAuto: true, sottofondo: null, vita: Object.assign({volume: .55}, bardStato.vita, {acceso: true}), tempo: Object.assign({volume: .6}, t, {acceso: true})}, true);
 }
 
 /* ── la console della serata (riordino-259 di DMaster): in serata Bard diventa la tastiera dei suoni del master.
@@ -2393,7 +2490,7 @@ setInterval(() => { if (scheda === 'bard' && inSerata()) chiediConsole(); }, 200
 function suConsole(d){
   if (d.chiusa){ consoleStato = null; consoleIl = 0; }
   else { consoleStato = Object.assign({}, consoleStato || {}, d, d.paesaggi ? {} : {paesaggi: (consoleStato && consoleStato.paesaggi) || []}); consoleIl = Date.now(); }
-  if (scheda === 'bard') disegnaBard();
+  if (scheda === 'bard' || scheda === 'impostazioni') disegnaBard();
 }
 function comando(c){
   if (!canale.manda('consoleComando', c)) { avviso('DMaster non è collegato', true); return; }
@@ -2545,21 +2642,8 @@ const mancaDi = g => dotazioneDi(g).flatMap(x => Array.from({length: quanteDi(g,
 const tutteDi = g => dotazioneDi(g).flatMap(x => Array.from({length: quanteDi(g, x)}, (_, i) => ({x, k: i + 1})));
 const prezzoDi = (g, n) => n * (g === 'musica' ? BARD_PREZZO.minutoMusica * BARD_MIN_DOTAZIONE : BARD_PREZZO.suono);
 /* le atmosfere pronte: si accendono con un tocco quando i loro suoni ci sono */
-const ATMOSFERE_PRONTE = [
-  {id:'p-taverna', nome:'Taverna di sera', med:'boccale', sottofondo:'d-taverna', musica:{id:'d-allegra'}, vita:false, tempo:true, finestre:{ora:'notte', meteo:'sereno'}, paesaggio:'taverna'},
-  {id:'p-viaggio', nome:'In viaggio', med:'paesaggio', sottofondo:null, musica:{id:'d-viaggio'}, vita:true, tempo:true, finestre:{ora:'giorno', meteo:'sereno'}},
-  {id:'p-bosco', nome:'Bosco di notte', med:'albero', sottofondo:'d-bosco-notte', musica:{id:'d-notte'}, vita:true, tempo:true, finestre:{ora:'notte', meteo:'nebbia'}},
-  {id:'p-mercato', nome:'Mercato in città', med:'mercato', sottofondo:'d-mercato', musica:{id:'d-festa'}, vita:false, tempo:true, finestre:{ora:'giorno', meteo:'sereno'}},
-  {id:'p-tempesta', nome:'Tempesta', med:'temporale', sottofondo:null, musica:{id:'d-mistero'}, vita:true, tempo:true, finestre:{ora:'notte', meteo:'temporale'}},
-  {id:'p-grotta', nome:'Nella grotta', med:'grotta', sottofondo:'d-grotta', musica:{id:'d-mistero'}, vita:false, tempo:false, finestre:null},
-  {id:'p-abbazia', nome:'Abbazia all\'alba', med:'campana', sottofondo:'d-abbazia', musica:{id:'d-sacro'}, vita:false, tempo:true, finestre:{ora:'alba', meteo:'nebbia'}},
-  {id:'p-castello', nome:'Festa al castello', med:'castello', sottofondo:'d-castello', musica:{id:'d-festa'}, vita:false, tempo:true, finestre:{ora:'tramonto', meteo:'sereno'}},
-  {id:'p-battaglia', nome:'Battaglia', med:'spade', sottofondo:null, musica:{id:'d-battaglia'}, vita:true, tempo:true, finestre:null},
-  {id:'p-cripta', nome:'Cripta', med:'candela', sottofondo:'d-cripta', musica:{id:'d-mistero'}, vita:false, tempo:false, finestre:null},
-];
 /* le altre registrazioni dello stesso sottofondo o effetto: stessa richiesta, con un'indicazione per cambiare un po' */
 const VARIA_GEN = ['', '. A different take: other details, different timing and character.', '. Another distinct take: change the rhythm and the small details.'];
-const prontaOk = a => (!a.sottofondo || bardLib.some(x => x.tipo === 'sottofondo' && x.base === a.sottofondo)) && (!a.musica || bardLib.some(x => x.tipo === 'musica' && x.base === a.musica.id));
 const medDi = x => { const d = [...BARD_DOTAZIONE.sottofondo, ...BARD_DOTAZIONE.effetto].find(y => y.id === x.id); return (d && d.med) || medaglioneDaNome(x.titolo, x.tipo === 'sottofondo' ? 'sottofondo' : x.tipo === 'musica' ? 'liuto' : 'effetto'); };
 const vitaOn = () => !!(bardStato.vita ? bardStato.vita.acceso : true);
 /* che cosa si sente adesso del paesaggio: quelli che ci sono in libreria */
@@ -2569,61 +2653,50 @@ function vitaInOnda(){
   return BARD_VITA.filter(v => su[v.id] && lib.has(v.id)).map(v => v.nome);
 }
 function nomePaesaggioInOnda(){ const p = libreria.find(x => x.id === scena.paesaggio); return p ? p.nome : ''; }
+/* ⚠ 3/12 · BARD COME MIXER (Maurizio: «la parte audio è confusionaria», scelta B). Prima: quattro strati con interruttori
+   propri (Paesaggio, Tempo, Silenzio), atmosfere, dieci sottofondi, cinque volumi chiusi in fondo e la manutenzione in mezzo.
+   Adesso: «In onda» (ambiente e musica), un tasto solo per zittire (lo stesso «Suoni» di Illusionist), tre volumi sempre a
+   vista (Ambiente = suoni del paesaggio + tempo + sottofondo, che seguono l'immagine; Musica; Effetti), la musica e gli
+   effetti. Le atmosfere sono diventate le Scene di Illusionist; prepara, aggiungi e togli sono in Impostazioni. */
 function disegnaBard(){
   const s = $('#s-bard');
+  if (scheda === 'impostazioni' && !($('#s-impostazioni').contains(document.activeElement) && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))) disegnaImpostazioni();
   if (inSerata()){ if (!consoleStato || Date.now() - consoleIl > 15000) chiediConsole(); disegnaConsole(s); return; }
   s.dataset.console = '';
   if (bardLibStato === 'da caricare') caricaBard();
-  const sott = bardDi('sottofondo'), mus = bardDi('musica'), eff = bardDi('effetto'), nTempo = bardDi('tempo').length;
-  const t = bardStato.tempo || {acceso: true, volume: .6}, m = bardStato.musica || {}, vi = Object.assign({acceso: true, volume: .55}, bardStato.vita || {});
+  const mus = bardDi('musica'), eff = bardDi('effetto');
+  const m = bardStato.musica || {}, vi = Object.assign({acceso: true, volume: .55}, bardStato.vita || {});
   const pronto = bardLibStato === 'ok';
   const mancano = pronto ? BARD_GRUPPI.reduce((n, [g]) => n + mancaDi(g).length, 0) : 0;
-  const mie = bardStato.atmosfere || [];
-  const pronte = ATMOSFERE_PRONTE.filter(a => !mie.some(x => x.id === a.id));
+  const amb = Math.round((bardStato.volAmbiente ?? vi.volume ?? .55) * 100);
   s.innerHTML = testa('liuto', 'Bard', 'Quello che si sente adesso') + `<div class="problema" hidden></div>
     <div class="in-mano-avviso" id="bardSerata" hidden><b>Serata in corso</b> I suoni della stanza li fa DMaster dal portatile. Quando chiudi la serata Bard torna qui da solo.</div>
     <div class="bard-onda">
       <div class="bard-onda-testa"><span class="tondo">${medaglione('liuto', 44)}</span><div><b>${esc(nomePaesaggioInOnda() || 'La stanza')}</b><small id="bardDove"></small></div><button class="btn piccolo" data-fai="vaiImpBard" aria-label="Dove suona">${icona('altoparlante', 16)}</button></div>
       <ul class="bard-righe" id="bardRighe"></ul>
     </div>
+    <button class="btn piena" data-fai="suoni" id="btnMuto"></button>
     ${!pronto ? `<p class="vuoto">${bardLibStato === 'carico' ? 'Carico i suoni della stanza…' : esc(bardLibStato)}</p>` : ''}
-    <div class="rapide in-riga">
-      <button class="btn${vi.acceso ? ' oro' : ''}" data-fai="bardVita" id="btnVita">${icona('albero', 20)}<span>Paesaggio</span></button>
-      <button class="btn${t.acceso ? ' oro' : ''}" data-fai="bardTempo" id="btnTempoB">${icona('nuvola', 20)}<span>Tempo</span></button>
-      <button class="btn" data-fai="bardSilenzio">${icona('chiudi', 20)}<span>Silenzio</span></button>
-    </div>
     ${pronto && mancano ? `<button class="bard-prepara" data-fai="bardPrepara">${medaglione('pennello', 40)}<span><b>Prepara i suoni con l'AI</b><small>${mancano} suoni da fare una volta sola: paesaggio, sottofondi, musiche, effetti</small></span>${icona('freccia', 18)}</button>` : ''}
-    ${pronto ? `<div class="sezione">${titolo('stella', 'Atmosfere', 'un tocco: suoni e finestre insieme')}
-      <div class="pads c5">${[...mie.map(a => pad('atmApplica', a.id, a.med || medAtmosfera(a), a.nome, false, 40)),
-        ...pronte.map(a => prontaOk(a) ? pad('atmPronta', a.id, a.med, a.nome, false, 40) : `<button class="pad spento" data-fai="bardPrepara" title="${esc(a.nome)}: prepara prima i suoni"><span class="tondo">${medaglione(a.med, 40)}</span><span>${esc(a.nome)}</span></button>`),
-        pad('atmNuova', 'nuova', 'aggiungi', 'Salva questa', false, 40)].join('')}</div></div>` : ''}
-    ${pronto && sott.length ? `<div class="sezione">${titolo('onda', 'Sottofondi', 'tocca per accendere o spegnere')}
-      <div class="pads c5">${sott.map(x => pad('bardSott', x.id, medDi(x), x.titolo, !!(bardStato.sottofondo && bardStato.sottofondo.id === x.id), 40)).join('')}</div></div>` : ''}
+    <div class="sezione">${titolo('manopole', 'Volumi')}<div class="pannello" style="padding:2px 14px">
+      ${cursore('volAmb', 'albero', 'Ambiente', 0, 100, amb, amb + '%')}
+      ${cursore('volMusica', 'nota', 'Musica', 0, 100, Math.round(bardStato.volMusica * 100), Math.round(bardStato.volMusica * 100) + '%')}
+      ${cursore('volEff', 'fulmine', 'Effetti', 0, 100, Math.round(bardStato.volEffetti * 100), Math.round(bardStato.volEffetti * 100) + '%')}
+      <p class="nota" style="margin:0 0 8px">Ambiente: i suoni del paesaggio, del tempo e il sottofondo. Seguono da soli quello che si vede.</p></div></div>
     ${pronto && mus.length ? `<div class="sezione">${titolo('nota', 'Musica')}
       <div class="comandi-musica">
           <button class="btn ${m.acceso ? 'oro' : ''}" data-fai="bardPlay" id="bardPlay">${icona(m.acceso ? 'pausa' : 'play', 18)}${m.acceso ? 'Ferma' : 'Suona'}</button>
           <button class="btn" data-fai="bardAvanti">${icona('avanti', 18)}Avanti</button>
           <button class="pillola" data-fai="bardCaso" aria-pressed="${!!m.casuale}">${icona('caso', 16)}A caso</button></div>
-        <div class="brani">${mus.map((x, i) => `<button class="brano" data-fai="bardBrano" data-v="${i}" data-id="${esc(x.id)}">${icona('nota', 16)}<span>${esc(x.titolo)}</span></button>`).join('')}</div></div>` : ''}
+        <div class="brani pillole">${mus.map((x, i) => `<button class="brano" data-fai="bardBrano" data-v="${i}" data-id="${esc(x.id)}">${esc(x.titolo)}</button>`).join('')}</div></div>` : ''}
     ${pronto && eff.length ? `<div class="sezione">${titolo('fulmine', 'Effetti', 'tocca per suonare')}
       <div class="pads c5">${eff.map(x => pad('bardEffetto', x.id, medDi(x), x.titolo, false, 40)).join('')}</div></div>` : ''}
-    <div class="sezione">${gruppo('bard-volumi', 'manopole', 'Volumi', '', `
-      ${cursore('volVita', 'albero', 'Paesaggio', 0, 100, Math.round(vi.volume * 100), Math.round(vi.volume * 100) + '%')}
-      ${cursore('volTempo', 'nuvola', 'Tempo', 0, 100, Math.round(t.volume * 100), Math.round(t.volume * 100) + '%')}
-      ${cursore('volSott', 'onda', 'Sottofondo', 0, 100, Math.round(bardStato.volSottofondo * 100), Math.round(bardStato.volSottofondo * 100) + '%')}
-      ${cursore('volMusica', 'nota', 'Musica', 0, 100, Math.round(bardStato.volMusica * 100), Math.round(bardStato.volMusica * 100) + '%')}
-      ${cursore('volEff', 'fulmine', 'Effetti', 0, 100, Math.round(bardStato.volEffetti * 100), Math.round(bardStato.volEffetti * 100) + '%')}
-      ${nTempo ? '' : '<p class="nota">Il tempo per ora è un suono semplice fatto dal telefono: le registrazioni vere si copiano da DMaster.</p>'}`)}
-    ${pronto ? gruppo('bard-gestisci', 'piu', 'Aggiungi o togli', BARD_TIPI.reduce((n, t) => n + bardDi(t).length, 0) + ' suoni nella stanza (' + bardLib.length + ' registrazioni)', `
-      <button class="btn oro piena" data-fai="bardAggiungi">${icona('piu', 18)}Aggiungi un suono</button>
-      ${mancano ? '' : `<button class="btn piena" style="margin-top:8px" data-fai="bardPrepara">${icona('scintilla', 18)}Rifai i suoni pronti</button>`}
-      ${mie.length ? `<ul class="membri">${mie.map(a => `<li><span><b>${esc(a.nome)}</b><small>atmosfera${a.finestre ? ' · con le finestre' : ''}</small></span><button class="btn piccolo pericolo" data-fai="atmTogli" data-v="${esc(a.id)}">Togli</button></li>`).join('')}</ul>` : ''}
-      <ul class="membri">${BARD_TIPI.flatMap(t => bardDi(t)).map(x => `<li><span><b>${esc(x.titolo)}</b><small>${{tempo: 'tempo', sottofondo: 'sottofondo', musica: 'musica', effetto: 'effetto', vita: 'paesaggio'}[x.tipo]}${x.files.length > 1 ? ' · ' + x.files.length + ' varianti' : ''}</small></span><button class="btn piccolo pericolo" data-fai="bardTogli" data-v="${esc(x.files.join('|'))}">Togli</button></li>`).join('') || '<li><span class="nota">Nessun suono.</span></li>'}</ul>
-      <button class="btn piena" data-fai="bardRicarica">${icona('ricarica', 18)}Rileggi la libreria</button>`) : ''}</div>`;
+    <div class="sezione bard-fondo">
+      <button class="riga-lavori" data-fai="bardSottScegli">${icona('onda', 20)}<span><b>Sottofondo</b><small id="bardSottDice">—</small></span>${icona('destra', 18)}</button>
+      <button class="riga-lavori" data-fai="vaiImpBard">${icona('manopole', 20)}<span><b>Gestisci i suoni</b><small>Dove suona, prepara con l'AI, aggiungi o togli</small></span>${icona('destra', 18)}</button>
+    </div>`;
   const lega = (id, fn) => legaCursore(id, (v, o) => { o.textContent = v + '%'; fn(v / 100); });
-  lega('volVita', v => mandaBard({vita: Object.assign({acceso: true}, bardStato.vita, {volume: v})}, true));
-  lega('volTempo', v => mandaBard({tempo: Object.assign({}, bardStato.tempo, {volume: v})}, true));
-  lega('volSott', v => mandaBard({volSottofondo: v}, true));
+  lega('volAmb', v => mandaBard({volAmbiente: v, volSottofondo: v, vita: Object.assign({acceso: true}, bardStato.vita, {volume: v}), tempo: Object.assign({acceso: true}, bardStato.tempo, {volume: v})}, true));
   lega('volMusica', v => mandaBard({volMusica: v}, true));
   lega('volEff', v => mandaBard({volEffetti: v}, true));
   aggiornaBard(); aggiornaSpia(); mostraProblema();
@@ -2639,21 +2712,25 @@ function aggiornaBard(){
     : 'Suona dal <b>TV della stanza</b>' + (bardTvSuona === false ? ' · il TV non risponde' : '');
   const m = bardStato.musica || {}, ora = bardOra && m.acceso ? bardOra.id : null;
   s.querySelectorAll('.brano').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.id === ora)));
-  /* quello che si sente adesso */
+  const muto = bardStato.audio === false, so = sottofondoAdesso();
+  /* quello che si sente adesso: l'ambiente (paesaggio, tempo, sottofondo) e la musica; con i suoni spenti lo dice */
   const r = $('#bardRighe');
   if (r){
     const t = bardStato.tempo || {}, met = scena.meteo || 'sereno', brano = ora && bardDi('musica').find(x => x.id === ora);
-    const vita = vitaOn() ? vitaInOnda() : [];
+    const parti = [...(vitaOn() ? vitaInOnda() : []),
+      t.acceso ? (met === 'sereno' ? (scena.vento > .3 ? 'vento' : '') : ((METEO.find(x => x[0] === met) || [,,met])[2]).toLowerCase()) : '',
+      so ? so.titolo : ''].filter(Boolean);
+    const ambiente = muto ? 'spento: i suoni sono muti' : !vitaOn() && !t.acceso && !so ? 'spento' : parti.length ? parti.join(' · ') : bardDi('vita').length ? 'quiete, a quest\'ora e con questo tempo' : 'da preparare';
     const righe = [
-      ['albero', 'Paesaggio', !vitaOn() ? 'spento' : vita.length ? vita.join(' · ') : bardDi('vita').length ? 'niente adesso, a quest\'ora e con questo tempo' : 'da preparare', vitaOn() && vita.length],
-      [MED_METEO[met] || 'giorno', 'Tempo', !t.acceso ? 'spento' : met === 'sereno' ? (scena.vento > .3 ? 'vento' : 'quiete') : ((METEO.find(x => x[0] === met) || [,,met])[2]).toLowerCase(), t.acceso && met !== 'sereno'],
-      ['onda', 'Sottofondo', bardStato.sottofondo ? bardStato.sottofondo.titolo : 'nessuno', !!bardStato.sottofondo],
-      ['liuto', 'Musica', m.acceso ? (brano ? brano.titolo : 'in arrivo…') : 'ferma', !!m.acceso]];
+      ['albero', 'Ambiente', ambiente, !muto && parti.length > 0],
+      ['liuto', 'Musica', muto ? 'muta' : m.acceso ? (brano ? brano.titolo : 'in arrivo…') : 'ferma', !muto && !!m.acceso]];
     const html = righe.map(([med, k, v, su]) => `<li class="${su ? 'su' : ''}"><span class="tondo">${medaglione(med, 26)}</span><b>${k}</b><span>${esc(v)}</span></li>`).join('');
     if (r.dataset.html !== html){ r.dataset.html = html; r.innerHTML = html; }
   }
-  const bv = $('#btnVita'); if (bv) bv.classList.toggle('oro', vitaOn());
-  const bt = $('#btnTempoB'); if (bt) bt.classList.toggle('oro', !!(bardStato.tempo && bardStato.tempo.acceso));
+  const bm = $('#btnMuto');
+  if (bm){ const on = suoniAccesi(); bm.innerHTML = icona('altoparlante', 18) + '<span>' + (on ? 'Suoni accesi · tocca per zittire' : 'Suoni spenti · tocca per riaccendere') + '</span>'; bm.classList.toggle('oro', on); }
+  const sd = $('#bardSottDice');
+  if (sd) sd.textContent = bardStato.sottofondoAuto !== false ? 'Lo sceglie il paesaggio' + (so ? ': ' + so.titolo : ': adesso nessuno') : so ? 'Scelto a mano: ' + so.titolo : 'Nessuno, scelto a mano';
 }
 /* «Prepara i suoni con l'AI»: i gruppi da fare, con il costo, e Avvia */
 let bardScelti = null;
@@ -2705,11 +2782,7 @@ async function preparaVia(){
       passo('fine', fermo ? 'errore' : 'fatto', fermo ? `Fatti ${fatti} su ${lista.length}: ${fermo.message}` : `Fatti ${fatti} su ${lista.length}: sono nella stanza`);
       if (fermo) throw fermo;
     });
-  } finally { clearInterval(t); rapportoLavoro(); bardScelti = null; if (scheda === 'bard') disegnaBard(); }
-}
-function applicaPronta(a){
-  const mio = Object.assign({}, a);
-  applicaAtmosfera(mio);
+  } finally { clearInterval(t); rapportoLavoro(); bardScelti = null; if (scheda === 'bard' || scheda === 'impostazioni') disegnaBard(); }
 }
 
 /* ── generare con l'AI (ElevenLabs, con la chiave messa nelle Impostazioni) ── */
@@ -2878,13 +2951,14 @@ function disegnaImpostazioni(){
           <p class="nota" style="margin-top:6px">${imp.lavoriSu === 'ally' ? 'Tocchi Avvia qui e poi puoi chiudere l\'app: immagini e video li fa la Ally, accesa vicino al TV. Se non risponde, lo fa questo telefono.' : 'Immagini e video li fa questo telefono: tieni l\'app aperta su quella pagina fino alla fine.'}</p>
           <button class="btn piccolo" data-fai="mandaChiaviAlly" style="margin-top:8px">${icona('scintilla', 16)}Manda le chiavi alla Ally</button>
           <p class="nota" id="allyChiaviStato" style="margin-top:6px">Le chiavi partono chiuse con un lucchetto che solo la Ally sa aprire: in rete passa solo il pacchetto chiuso.</p></div></div>`)}
-    ${gruppo('bard', 'liuto', 'Suono', suonoQui() ? 'dal telefono' : 'dal TV', `
+    ${gruppo('bard', 'liuto', 'Suoni della stanza', (suonoQui() ? 'dal telefono' : 'dal TV') + (bardLibStato === 'ok' ? ' · ' + BARD_TIPI.reduce((n, t) => n + bardDi(t).length, 0) + ' suoni' : ''), `
       <div class="segmenti">${[['stanza', 'tv', 'Il TV'], [ID_TELEFONO, 'telefono', 'Questo telefono']].map(([v, ic, t]) => `<button data-fai="bardDove" data-v="${v}" aria-pressed="${bardStato.dove === v}">${icona(ic, 18)}${t}</button>`).join('')}</div>
       ${suonoQui() ? '' : `<label class="campo" style="margin-top:12px"><span>Uscita del TV</span><select data-cambia="bardUscita">
         <option value="">Quella di Windows (di solito le casse del TV)</option>
         ${bardCasse.map(c => `<option value="${esc(c.id)}"${(bardStato.uscitaTv && bardStato.uscitaTv.id === c.id) ? ' selected' : ''}>${esc(c.nome)}</option>`).join('')}</select></label>
         ${bardCasse.length ? '' : '<p class="nota" style="margin-top:-4px">Il TV non ha ancora detto quali casse vede: succede dopo l\'installatore aggiornato sul G10, con la JBL già abbinata in Bluetooth.</p>'}`}
-      <p class="nota">${suonoQui() ? 'Suona da qui: dall\'altoparlante o da una cassa collegata al telefono. Tieni l\'app aperta e lo schermo acceso, se no il telefono smette di suonare.' : 'Suona il G10 del TV: dalle casse del TV o da una cassa Bluetooth abbinata al G10. Puoi bloccare il telefono.'} Durante una serata i suoni li fa DMaster dal portatile.</p>`)}
+      <p class="nota">${suonoQui() ? 'Suona da qui: dall\'altoparlante o da una cassa collegata al telefono. Tieni l\'app aperta e lo schermo acceso, se no il telefono smette di suonare.' : 'Suona il G10 del TV: dalle casse del TV o da una cassa Bluetooth abbinata al G10. Puoi bloccare il telefono.'} Durante una serata i suoni li fa DMaster dal portatile.</p>
+      ${suoniDellaStanza()}`)}
     ${gruppoMemoria()}
     ${gruppo('schermo', 'sole', 'Luce degli schermi', 'giorno ' + scena.luceGiorno + '% · notte ' + scena.luceNotte + '%', `
       ${cursore('luceGiorno', 'sole', 'Di giorno', 5, 100, scena.luceGiorno, scena.luceGiorno + '%')}${cursore('luceNotte', 'luna', 'Di notte', 2, 100, scena.luceNotte, scena.luceNotte + '%')}
@@ -2927,6 +3001,19 @@ const BLOCCATE_DA_DM = new Set(['ora', 'meteo', 'fps', 'accendi', 'lampo', 'vent
    ogni volta). Il telefono lo manda allo schermo («prova» {salvaLocale}); lo schermo lo ricorda e lo ridice nell'«eccomi» */
 const NOME_SCHERMO = l => l === 'tv' ? 'TV' : l === 'sinistra' ? 'Finestra sinistra' : l === 'destra' ? 'Finestra destra' : l;
 const MODI_MEMORIA = [['cartella', 'Cartella'], ['browser', 'Browser'], ['', 'Non salvare']];
+/* 3/12 · la manutenzione dei suoni (prima in fondo a Bard, in mezzo ai comandi della serata): prepara con l'AI, aggiungi, togli */
+function suoniDellaStanza(){
+  if (bardLibStato === 'da caricare') caricaBard();
+  if (bardLibStato !== 'ok') return `<p class="nota">${bardLibStato === 'carico' ? 'Carico i suoni della stanza…' : esc(bardLibStato)}</p>`;
+  const mancano = BARD_GRUPPI.reduce((n, [g]) => n + mancaDi(g).length, 0), tutti = BARD_TIPI.flatMap(t => bardDi(t));
+  return `<div class="blocco" style="margin-top:14px"><span>I suoni</span></div>
+    ${mancano ? `<button class="bard-prepara" data-fai="bardPrepara">${medaglione('pennello', 40)}<span><b>Prepara i suoni con l'AI</b><small>${mancano} suoni da fare una volta sola</small></span>${icona('freccia', 18)}</button>` : ''}
+    <button class="btn oro piena" data-fai="bardAggiungi">${icona('piu', 18)}Aggiungi un suono</button>
+    ${mancano ? '' : `<button class="btn piena" style="margin-top:8px" data-fai="bardPrepara">${icona('scintilla', 18)}Rifai i suoni pronti</button>`}
+    <details class="elenco-suoni"><summary>Elenco dei suoni (${tutti.length} · ${bardLib.length} registrazioni)</summary>
+      <ul class="membri">${tutti.map(x => `<li><span><b>${esc(x.titolo)}</b><small>${{tempo: 'tempo', sottofondo: 'sottofondo', musica: 'musica', effetto: 'effetto', vita: 'paesaggio'}[x.tipo]}${x.files.length > 1 ? ' · ' + x.files.length + ' varianti' : ''}</small></span><button class="btn piccolo pericolo" data-fai="bardTogli" data-v="${esc(x.files.join('|'))}">Togli</button></li>`).join('') || '<li><span class="nota">Nessun suono.</span></li>'}</ul></details>
+    <button class="btn piena" style="margin-top:8px" data-fai="bardRicarica">${icona('ricarica', 18)}Rileggi la libreria</button>`;
+}
 function gruppoMemoria(){
   const lati = Object.keys(schermi).sort((a, b) => (a === 'tv' ? -1 : b === 'tv' ? 1 : a.localeCompare(b)));
   if (!lati.length) return '';
@@ -2947,8 +3034,7 @@ const AZIONI = {
     disegnaImpostazioni(); setTimeout(() => { if (canale.pronto) canale.manda('chi'); }, 4000); },
   chiudiProblema: () => risolto(),
   apriLavori: () => LavoriAI.apri(), apriRichiesta: () => richiestaInRete(true), lavoroPassi: v => LavoriAI.passi(v),
-  bardTempo: () => { const t = Object.assign({acceso: true, volume: .6}, bardStato.tempo); if (mandaBard({tempo: Object.assign(t, {acceso: !t.acceso})})){ aggiornaBard(); avviso(t.acceso ? 'Suoni del tempo accesi' : 'Suoni del tempo spenti'); } },
-  bardSott: v => { const x = bardDi('sottofondo').find(y => y.id === v); if (mandaBard({sottofondo: bardStato.sottofondo && bardStato.sottofondo.id === v ? null : voceBard(x)})) disegnaBard(); },
+  bardSott: v => { const x = v && bardDi('sottofondo').find(y => y.id === v); if (mandaBard({sottofondoAuto: false, sottofondo: voceBard(x) || null})){ apriSceltaSottofondo(); aggiornaBard(); avviso(x ? 'Sottofondo: ' + x.titolo : 'Nessun sottofondo'); } },
   bardPlay: () => { const m = Object.assign({i: 0, casuale: false}, bardStato.musica || {}); m.acceso = !m.acceso; m.brani = bardDi('musica').map(voceBard); if (mandaBard({musica: m})) disegnaBard(); },
   bardBrano: v => { const m = Object.assign({casuale: false}, bardStato.musica || {}, {acceso: true, i: +v, brani: bardDi('musica').map(voceBard)}); if (mandaBard({musica: m})){ bardOra = {i: +v, id: m.brani[+v].id}; disegnaBard(); } },
   bardAvanti: () => { const brani = bardDi('musica').map(voceBard), n = brani.length; if (!n) return; const m = Object.assign({casuale: false}, bardStato.musica || {});
@@ -2973,21 +3059,25 @@ const AZIONI = {
     const cura = nemicoModo === 'ridai'; comando({azione: cura ? 'cura' : 'danno', id: foglioAperto && foglioAperto.nemico, valore: n}); chiudiFoglio(); nemicoModo = 'togli'; avviso((cura ? '+' : '−') + n + ' PF'); },
   conModo: v => { nemicoModo = v; const id = foglioAperto && foglioAperto.nemico; if (id) apriNemico(id); },
   conATerra: v => { comando({azione: 'aTerra', id: foglioAperto && foglioAperto.nemico, giu: v === '1'}); chiudiFoglio(); },
-  atmApplica: v => { const a = (bardStato.atmosfere || []).find(x => x.id === v); if (a) applicaAtmosfera(a); },
-  atmPronta: v => { const a = ATMOSFERE_PRONTE.find(x => x.id === v); if (a) applicaAtmosfera(a); },
-  bardVita: () => { const v = Object.assign({acceso: true, volume: .55}, bardStato.vita); v.acceso = !v.acceso; if (mandaBard({vita: v})){ aggiornaBard(); avviso(v.acceso ? 'Suoni del paesaggio accesi' : 'Suoni del paesaggio spenti'); } },
-  bardSilenzio: () => { const m = Object.assign({}, bardStato.musica || {}, {acceso: false});
-    if (mandaBard({sottofondo: null, musica: m, tempo: Object.assign({volume: .6}, bardStato.tempo, {acceso: false}), vita: Object.assign({volume: .55}, bardStato.vita, {acceso: false})})){ disegnaBard(); avviso('Silenzio: riaccendi quello che vuoi'); } },
   bardPrepara: () => { bardScelti = null; apriPrepara(); },
   bardSceglie: v => { if (!bardScelti) bardScelti = new Set(); bardScelti.has(v) ? bardScelti.delete(v) : bardScelti.add(v); apriPrepara(); },
   bardPreparaVia: () => preparaVia(),
-  atmNuova: () => apriSalvaAtmosfera(),
-  atmFin: (v, b) => b.setAttribute('aria-checked', String(b.getAttribute('aria-checked') !== 'true')),
-  atmSalva: () => { const nome = ($('#atmNome') || {}).value || ''; if (!nome.trim()){ avviso('Dagli un nome.', true); return; }
-    const a = atmosferaDiAdesso(nome, ($('[data-fai="atmFin"]') || {getAttribute: () => 'false'}).getAttribute('aria-checked') === 'true');
-    if (mandaBard({atmosfere: [...(bardStato.atmosfere || []).filter(x => x.nome.toLowerCase() !== a.nome.toLowerCase()), a]})){ chiudiFoglio(); avviso('Salvata: ' + a.nome); disegnaBard(); } },
-  atmTogli: (v, b) => { if (b.dataset.conferma !== '1'){ b.dataset.conferma = '1'; b.textContent = 'Sicuro?'; return; }
-    if (mandaBard({atmosfere: (bardStato.atmosfere || []).filter(x => x.id !== v)})) disegnaBard(); },
+  /* 3/12 · le scene */
+  scena: v => { const a = sceneDi(v); if (a) applicaScena(a); },
+  scenaNuova: () => apriSalvaScena(),
+  scenaGestisci: () => apriGestisciScene(),
+  scenaSolo: (v, b) => b.setAttribute('aria-checked', String(b.getAttribute('aria-checked') !== 'true')),
+  scenaSalva: () => { const nome = ($('#scenaNome') || {}).value || ''; if (!nome.trim()){ avviso('Dagli un nome.', true); return; }
+    const a = scenaDiAdesso(nome, ($('[data-fai="scenaSolo"]') || {getAttribute: () => 'false'}).getAttribute('aria-checked') === 'true');
+    const n = a.nome.toLowerCase(), pronta = SCENE_PRONTE.find(x => x.nome.toLowerCase() === n);
+    const tolte = pronta ? [...new Set([...(bardStato.sceneTolte || []), pronta.id])] : bardStato.sceneTolte;
+    if (mandaBard({atmosfere: [...sceneMie().filter(x => x.nome.toLowerCase() !== n), a], sceneTolte: tolte})){ chiudiFoglio(); avviso('Scena salvata: ' + a.nome); firmaScene = ''; disegnaScene(); } },
+  scenaTogli: (v, b) => { if (b.dataset.conferma !== '1'){ b.dataset.conferma = '1'; b.textContent = 'Sicuro?'; return; }
+    const mia = sceneMie().some(x => x.id === v);
+    if (mandaBard(mia ? {atmosfere: sceneMie().filter(x => x.id !== v)} : {sceneTolte: [...new Set([...(bardStato.sceneTolte || []), v])]})){ firmaScene = ''; disegnaScene(); apriGestisciScene(); } },
+  sceneRimetti: () => { if (mandaBard({sceneTolte: []})){ firmaScene = ''; disegnaScene(); apriGestisciScene(); } },
+  bardSottScegli: () => { if (bardLibStato === 'ok') apriSceltaSottofondo(); else avviso('Carico i suoni della stanza…'); },
+  bardSottAuto: () => { if (mandaBard(bardStato.sottofondoAuto === false ? {sottofondoAuto: true, sottofondo: null} : {sottofondoAuto: false, sottofondo: null})){ apriSceltaSottofondo(); aggiornaBard(); } },
   bardAggiungi: () => apriBardAggiungi(),
   bardTipo: v => { bardNuovoTipo = v; apriBardAggiungi(); },
   bardMinuti: v => { bardMinuti = +v; apriBardAggiungi(); },
@@ -3009,9 +3099,10 @@ const AZIONI = {
      tace tutto (le scelte restano); acceso = suoni del paesaggio e del tempo accesi, e la musica se c'è una lista */
   suoni: () => {
     if (suoniAccesi()){ if (mandaBard({audio: false})) avviso('Suoni spenti'); }
-    else if (mandaBard(Object.assign({audio: true, vita: Object.assign({volume: .55}, bardStato.vita, {acceso: true}), tempo: Object.assign({volume: .6}, bardStato.tempo, {acceso: true})},
-      bardStato.musica && (bardStato.musica.brani || []).length ? {musica: Object.assign({}, bardStato.musica, {acceso: true})} : {}))) avviso('Suoni accesi');
-    aggiornaFinestre();
+    /* 3/12: riaccende quello che c'era (la musica ferma resta ferma); se era tutto spento, l'ambiente */
+    else { const t = bardStato.tempo || {}, niente = !vitaOn() && !t.acceso && !(bardStato.musica && bardStato.musica.acceso);
+      if (mandaBard(Object.assign({audio: true}, niente ? {vita: Object.assign({volume: .55}, bardStato.vita, {acceso: true}), tempo: Object.assign({volume: .6}, t, {acceso: true})} : {}))) avviso('Suoni accesi'); }
+    aggiornaFinestre(); aggiornaBard();
   },
   effetto: v => {
     /* ⚠ 9/11 (Maurizio: «la nebbia che sale non deve poi scendere da sola, non si capisce; al massimo un tasto per farla
