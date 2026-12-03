@@ -9,7 +9,7 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp
 const leggi = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch(e) { return d; } };
 const scrivi = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) {} };
 const euro = n => (n < .1 ? n.toFixed(3) : n.toFixed(2)).replace('.', ',') + ' $';
-const VERSIONE = '6.99';
+const VERSIONE = '7.00';
 /* 8/11 · l'app si aggiorna da sola (Maurizio: «vedo ancora il quadrato con la doppia finestra»: sul telefono restava la
    versione vecchia anche dopo averla chiusa). Quando torna in primo piano, e ogni 10 minuti, chiede al server quale
    app.js c'è adesso; se è un'altra, ricarica (mai mentre un lavoro AI è in corso) */
@@ -497,7 +497,7 @@ function cartaInOnda(){
   const img = p ? (p.yt ? `https://i.ytimg.com/vi/${encodeURIComponent(p.yt)}/hqdefault.jpg` : miniDi(p.immagini, 'giorno')) : '';
   const viva = canale.pronto && Date.now() - collegate < 45000;
   const stato = !canale.pronto ? 'collego…' : !viva ? 'gli schermi non rispondono' : comandaDM() ? 'in mano a DMaster' : scena.acceso ? 'in onda' : 'spente';
-  const so = sottofondoAdesso(), suoni = inSerata() ? 'serata in corso' : bardStato.audio === false ? 'suoni muti' : so ? so.titolo : (bardStato.musica && bardStato.musica.acceso ? 'musica' : '');
+  const so = sottofondoAdesso(), suoni = inSerata() ? 'serata in corso' : !suoniAccesi() ? 'musica e suoni spenti' : so ? so.titolo : (bardStato.musica && bardStato.musica.acceso ? 'musica' : '');
   const nome = p ? p.nome : scena.yt ? 'Video di YouTube' : scena.immagini ? 'Paesaggio' : 'Nessun paesaggio';
   const sotto = [NOME_ORA[scena.ora], ((METEO.find(m => m[0] === scena.meteo) || [,,''])[2]).toLowerCase(), suoni].filter(Boolean).join(' · ');
   return `${img ? `<img class="foto" alt="" src="${esc(img)}">` : `<span class="tondo" style="display:block;line-height:0">${medaglione('finestra', 58)}</span>`}
@@ -665,8 +665,9 @@ function disegnaFinestre(){
       <!-- 3/12 · le Scene (Maurizio: «B»): immagine e suono insieme, un tocco -->
       <div class="sezione sez-scene"><h2 class="titolo">${icona('stella', 16)}Scene<small>immagine e suono insieme</small><button class="link-piccolo" data-fai="scenaGestisci">Togli</button></h2><div class="striscia-paesaggi" id="stripScene"></div></div>
       <div class="rapide in-riga">
-        <button class="btn" data-fai="accendi" id="btnAccendi">${icona('accensione', 20)}<span>Accese</span></button>
-        <button class="btn" data-fai="suoni" id="btnSuoni">${icona('altoparlante', 20)}<span>Suoni</span></button>
+        <button class="btn due-righe" data-fai="accendi" id="btnAccendi"></button>
+        <button class="btn due-righe" data-fai="musicaOnOff" id="btnMusica"></button>
+        <button class="btn due-righe" data-fai="suoniOnOff" id="btnSuoni"></button>
       </div>
       <button class="riga-lavori" data-fai="apriLavori" id="rigaLavori" hidden>${icona('pennello', 20)}<span><b>Lavori AI</b><small id="rigaLavoriDice">—</small></span>${icona('destra', 18)}</button>
       <div class="sezione">${titolo('orologio', 'Ora')}<div class="pads c5" id="sceltaOra">${ORE.map(([v, , t]) => pad('ora', v, v, t, false, 40)).join('')}</div></div>
@@ -742,9 +743,7 @@ function aggiornaFinestre(){
   if (pn){ pn.setAttribute('aria-pressed', String(!!scena.nebbiaSale)); const t = pn.querySelector('span:last-child'); if (t) t.textContent = scena.nebbiaSale ? 'Fai scendere la nebbia' : 'Nebbia che sale'; pn.title = t ? t.textContent : ''; }
   s.querySelectorAll('[data-fai="effetto"]').forEach(b => b.classList.toggle('fuori-ora', b.dataset.v === 'meteora' ? !notte || coperto : b.dataset.v === 'stormo' ? notte : false));
   const rl = $('#luceOra'); if (rl && document.activeElement !== rl){ rl.value = luceAdesso(); riempi(rl); const o = $('#luceOra-o'); if (o) o.textContent = luceAdesso() + '%'; }
-  $('#btnAccendi').innerHTML = icona('accensione', 20) + '<span>' + (scena.acceso ? 'Accese' : 'Spente') + '</span>';
-  $('#btnAccendi').classList.toggle('oro', !!scena.acceso);
-  if ($('#btnSuoni')){ const on = suoniAccesi(); $('#btnSuoni').innerHTML = icona('altoparlante', 20) + '<span>' + (on ? 'Suoni' : 'Muti') + '</span>'; $('#btnSuoni').classList.toggle('oro', on); }
+  tastiAudio();
   const p = libreria.find(x => x.id === scena.paesaggio);
   $('#nomeInOnda').textContent = p ? p.nome : scena.yt ? 'Video di YouTube' : scena.immagini ? (libreriaStato === 'ok' && scena.paesaggio ? 'Paesaggio eliminato: scegline un altro' : 'Paesaggio') : 'Nessun paesaggio';
   $('#sottoInOnda').textContent = [NOME_ORA[scena.ora], (METEO.find(m => m[0] === scena.meteo) || [,,''])[2].toLowerCase()].filter(Boolean).join(' · ');
@@ -2324,7 +2323,17 @@ async function caricaBard(){
   if (scheda === 'finestre') aggiornaFinestre();   /* 2/12: il tasto Suoni */
 }
 let invioBard = null;
-const suoniAccesi = () => bardStato.audio !== false && !!((bardStato.vita && bardStato.vita.acceso) || (bardStato.tempo && bardStato.tempo.acceso) || sottofondoAdesso() || (bardStato.musica && bardStato.musica.acceso));
+/* 3/12 · i tasti in due righe (Maurizio: «Muti/Suoni non si capisce»): che cosa comandano e com'è adesso */
+const musicaAccesa = () => bardStato.audio !== false && !!(bardStato.musica && bardStato.musica.acceso);
+const ambienteAcceso = () => bardStato.audio !== false && bardStato.ambiente !== false;
+const tastoDue = (el, ic, nome, stato, on) => { if (!el) return; const h = `<span class="riga1">${icona(ic, 18)}${nome}</span><small>${stato}</small>`; if (el.dataset.h !== h){ el.dataset.h = h; el.innerHTML = h; } el.classList.toggle('oro', !!on); };
+function tastiAudio(){
+  tastoDue($('#btnAccendi'), 'accensione', 'Schermi', scena.acceso ? 'accesi' : 'spenti', scena.acceso);
+  for (const pre of ['', 'B']){
+    tastoDue($('#btnMusica' + pre), 'nota', 'Musica', musicaAccesa() ? 'accesa' : 'spenta', musicaAccesa());
+    tastoDue($('#btnSuoni' + pre), 'altoparlante', 'Suoni', ambienteAcceso() ? 'accesi' : 'spenti', ambienteAcceso()); }
+}
+const suoniAccesi = () => musicaAccesa() || ambienteAcceso();
 function mandaBard(parte, piano = false){
   if (inSerata()){ avviso('Serata in corso: i suoni li comanda DMaster', true); return false; }
   Object.assign(bardStato, parte || {});
@@ -2416,14 +2425,14 @@ function applicaScena(a){
   /* i suoni: l'ambiente segue l'immagine; il sottofondo della scena, se ne ha uno, vale al posto di quello del paesaggio */
   const brani = bardDi('musica').map(voceBard), sott = a.sottofondo && bardDi('sottofondo').find(x => x.id === a.sottofondo);
   const i = a.musica ? brani.findIndex(b => b.id === a.musica.id) : -1;
-  const ok = mandaBard({sottofondoAuto: !sott, sottofondo: voceBard(sott) || null,
+  const ok = mandaBard({audio: true, ambiente: true, sottofondoAuto: !sott, sottofondo: voceBard(sott) || null,
     vita: Object.assign({volume: .55}, bardStato.vita, {acceso: a.vita !== false}),
     tempo: Object.assign({volume: .6}, bardStato.tempo, {acceso: a.tempo !== false}),
     musica: i >= 0 ? {acceso: true, casuale: !!(a.musica && a.musica.casuale), i, brani} : Object.assign({}, bardStato.musica || {}, {acceso: false, brani})});
   if (ok && i >= 0) bardOra = {i, id: brani[i].id};
   const manca = [a.sottofondo && !sott ? 'il sottofondo' : '', a.musica && a.musica.id && i < 0 ? 'la musica' : ''].filter(Boolean);
   if (manca.length && ok) avviso('Scena: ' + a.nome + ' · manca ' + manca.join(' e ') + ' (Impostazioni → Suoni della stanza)', true);
-  else if (ok || p || fin) avviso('Scena: ' + a.nome + (ok && bardStato.audio === false ? ' · i suoni sono spenti' : ''));
+  else if (ok || p || fin) avviso('Scena: ' + a.nome);
   firmaScene = ''; disegnaScene();
   if (scheda === 'bard' || scheda === 'impostazioni') disegnaBard();
 }
@@ -2673,17 +2682,16 @@ function disegnaBard(){
       <div class="bard-onda-testa"><span class="tondo">${medaglione('liuto', 44)}</span><div><b>${esc(nomePaesaggioInOnda() || 'La stanza')}</b><small id="bardDove"></small></div><button class="btn piccolo" data-fai="vaiImpBard" aria-label="Dove suona">${icona('altoparlante', 16)}</button></div>
       <ul class="bard-righe" id="bardRighe"></ul>
     </div>
-    <button class="btn piena" data-fai="suoni" id="btnMuto"></button>
+    <div class="rapide in-riga due"><button class="btn due-righe" data-fai="musicaOnOff" id="btnMusicaB"></button><button class="btn due-righe" data-fai="suoniOnOff" id="btnSuoniB"></button></div>
     ${!pronto ? `<p class="vuoto">${bardLibStato === 'carico' ? 'Carico i suoni della stanza…' : esc(bardLibStato)}</p>` : ''}
     ${pronto && mancano ? `<button class="bard-prepara" data-fai="bardPrepara">${medaglione('pennello', 40)}<span><b>Prepara i suoni con l'AI</b><small>${mancano} suoni da fare una volta sola: paesaggio, sottofondi, musiche, effetti</small></span>${icona('freccia', 18)}</button>` : ''}
     <div class="sezione">${titolo('manopole', 'Volumi')}<div class="pannello" style="padding:2px 14px">
-      ${cursore('volAmb', 'albero', 'Ambiente', 0, 100, amb, amb + '%')}
+      ${cursore('volAmb', 'altoparlante', 'Suoni', 0, 100, amb, amb + '%')}
       ${cursore('volMusica', 'nota', 'Musica', 0, 100, Math.round(bardStato.volMusica * 100), Math.round(bardStato.volMusica * 100) + '%')}
       ${cursore('volEff', 'fulmine', 'Effetti', 0, 100, Math.round(bardStato.volEffetti * 100), Math.round(bardStato.volEffetti * 100) + '%')}
-      <p class="nota" style="margin:0 0 8px">Ambiente: i suoni del paesaggio, del tempo e il sottofondo. Seguono da soli quello che si vede.</p></div></div>
+      <p class="nota" style="margin:0 0 8px">Suoni: quelli del paesaggio, del tempo e il sottofondo; seguono da soli quello che si vede. Effetti: quelli che suoni tu qui sotto.</p></div></div>
     ${pronto && mus.length ? `<div class="sezione">${titolo('nota', 'Musica')}
       <div class="comandi-musica">
-          <button class="btn ${m.acceso ? 'oro' : ''}" data-fai="bardPlay" id="bardPlay">${icona(m.acceso ? 'pausa' : 'play', 18)}${m.acceso ? 'Ferma' : 'Suona'}</button>
           <button class="btn" data-fai="bardAvanti">${icona('avanti', 18)}Avanti</button>
           <button class="pillola" data-fai="bardCaso" aria-pressed="${!!m.casuale}">${icona('caso', 16)}A caso</button></div>
         <div class="brani pillole">${mus.map((x, i) => `<button class="brano" data-fai="bardBrano" data-v="${i}" data-id="${esc(x.id)}">${esc(x.titolo)}</button>`).join('')}</div></div>` : ''}
@@ -2718,15 +2726,14 @@ function aggiornaBard(){
     const parti = [...(vitaOn() ? vitaInOnda() : []),
       t.acceso ? (met === 'sereno' ? (scena.vento > .3 ? 'vento' : '') : ((METEO.find(x => x[0] === met) || [,,met])[2]).toLowerCase()) : '',
       so ? so.titolo : ''].filter(Boolean);
-    const ambiente = muto ? 'spento: i suoni sono muti' : !vitaOn() && !t.acceso && !so ? 'spento' : parti.length ? parti.join(' · ') : bardDi('vita').length ? 'quiete, a quest\'ora e con questo tempo' : 'da preparare';
+    const ambiente = muto || bardStato.ambiente === false ? 'spenti' : !vitaOn() && !t.acceso && !so ? 'spento' : parti.length ? parti.join(' · ') : bardDi('vita').length ? 'quiete, a quest\'ora e con questo tempo' : 'da preparare';
     const righe = [
-      ['albero', 'Ambiente', ambiente, !muto && parti.length > 0],
-      ['liuto', 'Musica', muto ? 'muta' : m.acceso ? (brano ? brano.titolo : 'in arrivo…') : 'ferma', !muto && !!m.acceso]];
+      ['albero', 'Suoni', ambiente, ambienteAcceso() && parti.length > 0],
+      ['liuto', 'Musica', muto ? 'spenta' : m.acceso ? (brano ? brano.titolo : 'in arrivo…') : 'ferma', !muto && !!m.acceso]];
     const html = righe.map(([med, k, v, su]) => `<li class="${su ? 'su' : ''}"><span class="tondo">${medaglione(med, 26)}</span><b>${k}</b><span>${esc(v)}</span></li>`).join('');
     if (r.dataset.html !== html){ r.dataset.html = html; r.innerHTML = html; }
   }
-  const bm = $('#btnMuto');
-  if (bm){ const on = suoniAccesi(); bm.innerHTML = icona('altoparlante', 18) + '<span>' + (on ? 'Suoni accesi · tocca per zittire' : 'Suoni spenti · tocca per riaccendere') + '</span>'; bm.classList.toggle('oro', on); }
+  tastiAudio();
   const sd = $('#bardSottDice');
   if (sd) sd.textContent = bardStato.sottofondoAuto !== false ? 'Lo sceglie il paesaggio' + (so ? ': ' + so.titolo : ': adesso nessuno') : so ? 'Scelto a mano: ' + so.titolo : 'Nessuno, scelto a mano';
 }
@@ -3033,8 +3040,8 @@ const AZIONI = {
   chiudiProblema: () => risolto(),
   apriLavori: () => LavoriAI.apri(), apriRichiesta: () => richiestaInRete(true), lavoroPassi: v => LavoriAI.passi(v),
   bardSott: v => { const x = v && bardDi('sottofondo').find(y => y.id === v); if (mandaBard({sottofondoAuto: false, sottofondo: voceBard(x) || null})){ apriSceltaSottofondo(); aggiornaBard(); avviso(x ? 'Sottofondo: ' + x.titolo : 'Nessun sottofondo'); } },
-  bardPlay: () => { const m = Object.assign({i: 0, casuale: false}, bardStato.musica || {}); m.acceso = !m.acceso; m.brani = bardDi('musica').map(voceBard); if (mandaBard({musica: m})) disegnaBard(); },
-  bardBrano: v => { const m = Object.assign({casuale: false}, bardStato.musica || {}, {acceso: true, i: +v, brani: bardDi('musica').map(voceBard)}); if (mandaBard({musica: m})){ bardOra = {i: +v, id: m.brani[+v].id}; disegnaBard(); } },
+  bardPlay: () => AZIONI.musicaOnOff(),
+  bardBrano: v => { const m = Object.assign({casuale: false}, bardStato.musica || {}, {acceso: true, i: +v, brani: bardDi('musica').map(voceBard)}); if (mandaBard(Object.assign({musica: m, audio: true}, bardStato.audio === false ? {ambiente: false} : {}))){ bardOra = {i: +v, id: m.brani[+v].id}; disegnaBard(); } },
   bardAvanti: () => { const brani = bardDi('musica').map(voceBard), n = brani.length; if (!n) return; const m = Object.assign({casuale: false}, bardStato.musica || {});
     const ora = bardOra ? brani.findIndex(b => b.id === bardOra.id) : (m.i || 0);
     const i = m.casuale && n > 1 ? (ora + 1 + Math.floor(Math.random() * (n - 1))) % n : (ora + 1) % n;
@@ -3095,13 +3102,19 @@ const AZIONI = {
   accendi: () => cambia({acceso: !scena.acceso}),
   /* 2/12 (Maurizio: «su Illusionist serve pulsante per accendere o spegnere audio, suoni ambientali e musica»): spento = Bard
      tace tutto (le scelte restano); acceso = suoni del paesaggio e del tempo accesi, e la musica se c'è una lista */
-  suoni: () => {
-    if (suoniAccesi()){ if (mandaBard({audio: false})) avviso('Suoni spenti'); }
-    /* 3/12: riaccende quello che c'era (la musica ferma resta ferma); se era tutto spento, l'ambiente */
-    else { const t = bardStato.tempo || {}, niente = !vitaOn() && !t.acceso && !(bardStato.musica && bardStato.musica.acceso);
-      if (mandaBard(Object.assign({audio: true}, niente ? {vita: Object.assign({volume: .55}, bardStato.vita, {acceso: true}), tempo: Object.assign({volume: .6}, t, {acceso: true})} : {}))) avviso('Suoni accesi'); }
-    aggiornaFinestre(); aggiornaBard();
-  },
+  /* 3/12 · Musica e Suoni, ognuno per conto suo. Se prima era tutto spento («audio» falso), riaccendendo uno l'altro resta spento */
+  musicaOnOff: () => { const m = Object.assign({i: 0, casuale: false}, bardStato.musica || {}), brani = bardDi('musica').map(voceBard);
+    if (musicaAccesa()){ if (mandaBard({musica: Object.assign(m, {acceso: false})})) avviso('Musica spenta'); }
+    else { if (!brani.length && !(m.brani || []).length) return avviso('Non ci sono musiche: preparale in Impostazioni → Suoni della stanza', true);
+      if (mandaBard(Object.assign({audio: true, musica: Object.assign(m, {acceso: true, brani: brani.length ? brani : m.brani})}, bardStato.audio === false ? {ambiente: false} : {}))) avviso('Musica accesa'); }
+    tastiAudio(); aggiornaBard(); },
+  suoniOnOff: () => {
+    if (ambienteAcceso()){ if (mandaBard({ambiente: false})) avviso('Suoni spenti'); }
+    else { const t = bardStato.tempo || {};
+      if (mandaBard(Object.assign({audio: true, ambiente: true, vita: Object.assign({volume: .55}, bardStato.vita, {acceso: true}), tempo: Object.assign({volume: .6}, t, {acceso: true})},
+        bardStato.audio === false ? {musica: Object.assign({}, bardStato.musica || {}, {acceso: false})} : {}))) avviso('Suoni accesi'); }
+    tastiAudio(); aggiornaBard(); },
+
   effetto: v => {
     /* ⚠ 9/11 (Maurizio: «la nebbia che sale non deve poi scendere da sola, non si capisce; al massimo un tasto per farla
        scendere»): non è più un effetto che passa ma uno stato della scena. Un tocco: sale e resta; un altro: scende */

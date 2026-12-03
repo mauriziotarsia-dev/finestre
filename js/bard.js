@@ -12,7 +12,9 @@
       musica:{brani:[{id,url,titolo}], i, casuale, acceso}|null, volMusica, volEffetti}
    ═══════════════════════════════════════════════════════════════════════════ */
 const BARD_PRED = {rev:0, dove:'stanza', audio:true, tempo:{acceso:true, volume:.6}, registrazioni:{}, sottofondo:null, volSottofondo:.6,
-  musica:null, volMusica:.5, volEffetti:.8, vita:{acceso:true, volume:.55}, suoniVita:{}, sottofondoAuto:true, sottofondiAuto:{}};
+  musica:null, volMusica:.5, volEffetti:.8, vita:{acceso:true, volume:.55}, suoniVita:{}, sottofondoAuto:true, sottofondiAuto:{}, ambiente:true};
+/* 3/12 · due interruttori nell'app (Maurizio: «accendere e spegnere sia BGM che SFX»): musica.acceso e ambiente (suoni del
+   paesaggio, del tempo e sottofondo insieme). «audio» spegne tutto, anche gli effetti */
 /* ⚠ 3/12 · IL SOTTOFONDO LO SCEGLIE IL PAESAGGIO (Maurizio, revisione dell'app: «B», le Scene). Con sottofondoAuto (di solito)
    il sottofondo viene dalle parole del paesaggio in onda: grotta, cripta, abbazia o castello al chiuso; mercato, porto o
    accampamento all'aperto. La taverna ha già la sua sala fra i suoni del paesaggio (se manca, il sottofondo «Taverna»);
@@ -316,12 +318,13 @@ class LettoreBard {
     if (on) this._ctx();
     if (!this.ctx) return;
     const dentro = bardInterno(this.scena);
-    this._rampa(this.canali.tempo, on && s.tempo && s.tempo.acceso ? s.tempo.volume * (dentro ? .45 : 1) : 0);
+    const amb = s.ambiente !== false;
+    this._rampa(this.canali.tempo, on && amb && s.tempo && s.tempo.acceso ? s.tempo.volume * (dentro ? .45 : 1) : 0);
     if (this.filtroTempo){ const t = this.ctx.currentTime; this.filtroTempo.frequency.cancelScheduledValues(t); this.filtroTempo.frequency.setTargetAtTime(dentro ? 700 : 20000, t, .6); }
-    this._rampa(this.canali.sottofondo, on ? s.volSottofondo : 0);
+    this._rampa(this.canali.sottofondo, on && amb ? s.volSottofondo : 0);
     this._rampa(this.canali.musica, on ? s.volMusica : 0);
     this._rampa(this.canali.effetti, on ? s.volEffetti : 0, .2);
-    this._rampa(this.canali.vita, on && s.vita && s.vita.acceso ? (s.vita.volume == null ? .55 : s.vita.volume) : 0);
+    this._rampa(this.canali.vita, on && amb && s.vita && s.vita.acceso ? (s.vita.volume == null ? .55 : s.vita.volume) : 0);
     /* spento (o non tocca a lui): i loop si fermano dopo la dissolvenza, così non consumano */
     if (!on){ setTimeout(() => { if (!this.attivo){ Object.keys(this.strati).forEach(k => this._ferma(k)); if (this.el) this.el.pause(); } }, 1800); return; }
     this._tempo();
@@ -352,7 +355,7 @@ class LettoreBard {
   }
   /** un lampo (dalle finestre o dal telefono): il tuono arriva dopo, più o meno lontano */
   tuono(ritardo, volume){
-    if (!this.attivo || !(this.stato.tempo && this.stato.tempo.acceso)) return;
+    if (!this.attivo || this.stato.ambiente === false || !(this.stato.tempo && this.stato.tempo.acceso)) return;
     const reg = this.stato.registrazioni || {};
     const dopo = ritardo != null ? ritardo : 1 + Math.random() * 1.8;
     /* lontano: più basso e più cupo (i bassi arrivano, gli schiocchi no); vicino: lo schiocco o il rombo */
@@ -363,7 +366,7 @@ class LettoreBard {
   }
   /** 8/11 · effetto «raffica di vento» dal telefono: la registrazione se c'è (se no niente: il soffio sintetico basta) */
   raffica(){
-    if (!this.attivo || !(this.stato.tempo && this.stato.tempo.acceso)) return;
+    if (!this.attivo || this.stato.ambiente === false || !(this.stato.tempo && this.stato.tempo.acceso)) return;
     const url = this.sintetico ? null : bardRegistrazione(this.stato.registrazioni || {}, 'raffica');
     if (url) this._colpo('t:raffica', url, .8 * BARD_GUADAGNO.raffica, 'tempo');
   }
@@ -395,7 +398,7 @@ class LettoreBard {
   /** un verso del paesaggio, adesso (anche per lo stormo che passa nelle finestre) */
   colpoVita(id, volume){
     const v = BARD_VITA_ID[id], urls = this._lista((this.stato.suoniVita || {})[id]);
-    if (!this.attivo || !v || !urls.length || !(this.stato.vita && this.stato.vita.acceso)) return false;
+    if (!this.attivo || this.stato.ambiente === false || !v || !urls.length || !(this.stato.vita && this.stato.vita.acceso)) return false;
     const i = this._aCaso('v:' + id, urls.length);
     this._colpo('v:' + id + ':' + i, urls[i], volume != null ? volume : v.vol, 'vita', 0, null, (Math.random() * 2 - 1) * .6, .94 + Math.random() * .12);
     return true;
@@ -424,7 +427,7 @@ class LettoreBard {
       for (const l of bardLampiFra(da, ora, sc.intensita == null ? .75 : sc.intensita)) this.tuono(l.tuono, l.volTuono);
     } else this.ultimoControllo = 0;
     const raffica = this.sintetico ? null : bardRegistrazione(reg, 'raffica');
-    if (this.stato.tempo && this.stato.tempo.acceso && sc.acceso !== false && vento > .6 && raffica){
+    if (this.stato.ambiente !== false && this.stato.tempo && this.stato.tempo.acceso && sc.acceso !== false && vento > .6 && raffica){
       if (!this.prossimaRaffica) this.prossimaRaffica = ora + 15e3 + Math.random() * 40e3;
       else if (ora > this.prossimaRaffica){ this._colpo('t:raffica', raffica, (.4 + .4 * Math.random()) * BARD_GUADAGNO.raffica, 'tempo'); this.prossimaRaffica = 0; }
     }
