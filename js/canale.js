@@ -16,7 +16,15 @@ function apriCanale(casa, {suMessaggio, suStato}){
     suStato && suStato(pronto, s);
   });
   return {
-    manda(evento, dati = {}){ if (pronto) ch.send({type:'broadcast', event:evento, payload:dati}); return pronto; },
+    /* ⚠ 4/12 (Maurizio: «ogni tanto c'è un po' di delay quando premo i pulsanti delle luci e della musica»): col canale non
+       ancora collegato (il telefono appena tornato in primo piano si ricollega in qualche secondo) il messaggio si perdeva e
+       gli schermi lo prendevano solo dalla copia in rete, fino a 45 s dopo. Ora parte per la via semplice, una richiesta */
+    manda(evento, dati = {}){
+      if (pronto){ ch.send({type:'broadcast', event:evento, payload:dati}); return true; }
+      fetch(SUPABASE_URL + '/realtime/v1/api/broadcast', {method: 'POST', keepalive: true, headers: {apikey: SUPABASE_CHIAVE_PUBBLICA, Authorization: 'Bearer ' + SUPABASE_CHIAVE_PUBBLICA, 'Content-Type': 'application/json'},
+        body: JSON.stringify({messages: [{topic: 'finestre-' + casa, event: evento, payload: dati, private: false}]})}).catch(() => {});
+      return true;
+    },
     get pronto(){ return pronto; },
     chiudi(){ pronto = false; try { sb.removeChannel(ch); } catch(e) {} }
   };

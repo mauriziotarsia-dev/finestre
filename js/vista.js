@@ -43,6 +43,7 @@ uniform float uHaFermo0, uHaFermo1;
 uniform sampler2D uRap0;      /* 8/11 · «risparmio»: il fermo del GIORNO, per usare il video del giorno a un'altra luce (10/11: solo il suo movimento) */
 uniform float uHaRap0;
 uniform float uMix;          /* 0 = immagine 0, 1 = immagine 1 (dissolvenza) */
+uniform float uRiq1;         /* 4/12: 1 = l'immagine da cui si sfuma ha gli stessi inserti: i riquadri anche su di lei */
 uniform float uHaImg, uHaDep0, uHaDep1, uMovimento0, uMovimento1;
 uniform float uLato, uT, uAspetto;
 uniform vec3 uOcchio;         /* dov'è chi guarda: x a destra-sinistra (-1..1), z vicinanza (-1 lontano .. 1 vicino) */   /* aspetto = larghezza/altezza della vista */
@@ -102,6 +103,7 @@ vec3 gLuciAf = vec3(-1.);   /* 22/11 · la stanza sfumata (A sfumata, lineare) i
 vec3 gLuciRel;                /* 21/11 · quanto le luci accese cambiano questo punto rispetto al dipinto (taverna deserta; 1 altrimenti) */
 //         /* per ognuno: 0 = primo video, 1 = secondo, -1 = spento; +2 = col suo «alfa» nella metà di sotto del video */
 float gIns;                   /* 1 mentre si disegna il paesaggio che si vede (non quello da cui si sfuma) */
+float gRiq1;                  /* 4/12: 1 mentre si disegna quello da cui si sfuma: i riquadri anche lì (vedi main) */
 vec2 gTiR;                    /* 21/11 · il punto nell'immagine intera (x0..1, y0..1 dall'alto), scritto da paesaggio() per quello che si vede */
 uniform vec4 uVetri[4];       /* 21/11 · dentro: i vetri delle finestre (fasci.ORA.vetri del file dei punti), nell'immagine intera */
 uniform float uNVetri;
@@ -542,7 +544,7 @@ vec3 paesaggio(sampler2D img, sampler2D imgB, float vk, sampler2D dep, vec4 crop
     vivoV = vivo;
   }
   if (gIns > .5) gTiR = crop.xy + p * crop.zw;
-  if (gIns > .5){   /* 16/11 sera · i riquadri (il gatto, i fuochi): sopra il video e il fermo */
+  if (gIns > .5 || gRiq1 > .5){   /* 16/11 sera · i riquadri (il gatto, i fuochi): sopra il video e il fermo */
     vec2 tiR = crop.xy + p * crop.zw;
     c = riquadro(c, tiR, uRiqBox[0], uRiqTile[0], uRiqSam.x, uRiqW.x); c = riquadro(c, tiR, uRiqBox[1], uRiqTile[1], uRiqSam.y, uRiqW.y);
     c = riquadro(c, tiR, uRiqBox[2], uRiqTile[2], uRiqSam.z, uRiqW.z); c = riquadro(c, tiR, uRiqBox[3], uRiqTile[3], uRiqSam.w, uRiqW.w);
@@ -919,9 +921,13 @@ void main(){
   gVentoA = 128. / 255.; gVentoRG = vec3(.5, 0., 0.);
 #endif
   if (uHaImg > .5){
-    float n0, s0; gIns = 1.; gLuceF = 1.; gLuciRel = vec3(1.); gLuciAf = vec3(-1.); vec3 c0 = paesaggio(uImg0, uImg0b, uVmix, uDep0, uCrop0, uCropD0, uHaDep0, uMovimento0, uCielo0, uCieloM0, uFermo0, uHaFermo0, uRap0, uHaRap0, uv, n0, s0, uLuciM0);
+    float n0, s0; gRiq1 = 0.; gIns = 1.; gLuceF = 1.; gLuciRel = vec3(1.); gLuciAf = vec3(-1.); vec3 c0 = paesaggio(uImg0, uImg0b, uVmix, uDep0, uCrop0, uCropD0, uHaDep0, uMovimento0, uCielo0, uCieloM0, uFermo0, uHaFermo0, uRap0, uHaRap0, uv, n0, s0, uLuciM0);
     if (uMix > .001){
-      float n1, s1; gIns = 0.; vec3 c1 = paesaggio(uImg1, uImg1, 0., uDep1, uCrop1, uCropD1, uHaDep1, uMovimento1, uCielo1, uCieloM1, uFermo1, uHaFermo1, uRap0, 0., uv, n1, s1, uLuciM1);
+      /* ⚠ 4/12 (Maurizio, foto del TV: due gatte sul tavolo della taverna deserta di notte): mentre l'immagine sfuma in
+         un'altra dello stesso paesaggio, quella da cui si sfuma era senza riquadri, cioè con la gatta ferma del dipinto, e
+         sotto c'era la gatta del video che si muove: per qualche secondo due gatte. Ora, se le due immagini hanno gli stessi
+         inserti (notte e scuri, la stessa ora con un file più nuovo), i riquadri vanno anche su quella da cui si sfuma */
+      float n1, s1; gIns = 0.; gRiq1 = uRiq1; vec3 c1 = paesaggio(uImg1, uImg1, 0., uDep1, uCrop1, uCropD1, uHaDep1, uMovimento1, uCielo1, uCieloM1, uFermo1, uHaFermo1, uRap0, 0., uv, n1, s1, uLuciM1);
       col = mix(c0, c1, uMix); n = mix(n0, n1, uMix); sky = mix(s0, s1, uMix);
     } else { col = c0; n = n0; sky = s0; }
     float scP = max(1., uPix.y / 1000.);
@@ -1675,7 +1681,7 @@ class Vista {
     /* il programma principale: paesaggio, cielo, nebbia, lampo, luce */
     this.p = programma(VERT, FRAG, ['aPos']);
     this.fumoDati = new Float32Array(32); this.fumoForza = new Float32Array(8);
-    this.u = posizioni(this.p, ['uOcchio','uImg0b','uVmix','uImg0','uImg1','uDep0','uDep1','uMap','uCrop0','uCrop1','uCropD0','uCropD1','uUccelli','uCielo0','uCielo1','uCieloM0','uCieloM1','uCieloX','uFermo0','uFermo1','uHaFermo0','uHaFermo1','uRap0','uHaRap0','uVentoT','uAlberiM','uHaVento','uU','uNU','uUBox','uFumo','uFumoI','uNFumo','uFumoA','uFiamma','uFiammaS','uFiammaL','uNFiamma','uFiamT','uHaFiamT','uCamino','uNCamino','uParte','uNParte','uIns0','uIns1','uRiqBox','uRiqTile','uRiqSam','uRiqW','uRiqSam2','uRiqW2','uRiqSam3','uRiqW3','uNebV','uNebG','uDentro','uFascioD','uFascioC','uVelo','uFuoriK','uPolvK','uScuro','uChiar','uNotte','uOmbre','uMeteora','uMeteoraK','uMix','uHaImg','uHaDep0','uHaDep1','uMovimento0','uMovimento1',
+    this.u = posizioni(this.p, ['uOcchio','uImg0b','uVmix','uImg0','uImg1','uDep0','uDep1','uMap','uCrop0','uCrop1','uCropD0','uCropD1','uUccelli','uCielo0','uCielo1','uCieloM0','uCieloM1','uCieloX','uFermo0','uFermo1','uHaFermo0','uHaFermo1','uRap0','uHaRap0','uVentoT','uAlberiM','uHaVento','uU','uNU','uUBox','uFumo','uFumoI','uNFumo','uFumoA','uFiamma','uFiammaS','uFiammaL','uNFiamma','uFiamT','uHaFiamT','uCamino','uNCamino','uParte','uNParte','uIns0','uIns1','uRiqBox','uRiqTile','uRiqSam','uRiqW','uRiqSam2','uRiqW2','uRiqSam3','uRiqW3','uNebV','uNebG','uDentro','uFascioD','uFascioC','uVelo','uFuoriK','uPolvK','uScuro','uChiar','uNotte','uOmbre','uMeteora','uMeteoraK','uMix','uRiq1','uHaImg','uHaDep0','uHaDep1','uMovimento0','uMovimento1',
       'uLato','uT','uTV','uRaf','uAspetto','uPix','uCoperto','uNebbia','uPioggia','uNeve','uTempesta','uVento','uLampo','uLampoX','uLampoS','uLampoB',
       'uNotteFinta','uLuce','uBuio','uQualita','uColNebbia','uMeteo','uSale','uFuori','uFuoriN','uVetri','uNVetri','uLuciM0','uLuciM1','uLuciW']);
     gl.useProgram(this.p);
@@ -2324,6 +2330,10 @@ class Vista {
     gl.uniform1f(u.uHaImg, haImg ? 1 : 0);
     const k = this.mix * this.mix * (3 - 2 * this.mix);
     gl.uniform1f(u.uMix, haImg && f1.ok ? k : 0);
+    if (this._rq0 !== f0.inserti || this._rq1 !== f1.inserti){ this._rq0 = f0.inserti; this._rq1 = f1.inserti;
+      const ch = f => JSON.stringify((f.inserti || []).map(q => [String(q.url).split('?')[0], q.riquadri]));
+      this._rqUguali = !!(f0.inserti && f0.inserti.length && f1.inserti && ch(f0) === ch(f1)); }
+    gl.uniform1f(u.uRiq1, this._rqUguali ? 1 : 0);
     gl.uniform1f(u.uHaDep0, f0.depTex ? 1 : 0); gl.uniform1f(u.uHaDep1, f1.depTex ? 1 : 0);
     /* il movimento «finto» delle nuvole serve solo sulle immagini ferme: un video si muove già da sé */
     /* con un video le nuvole si muovono già da sé: restano solo gli alberi (nel video cucito sono fermi come le case) */

@@ -1596,6 +1596,7 @@ def luci_vere(casa):
             _LUCI['canali'] = {k: bool(v) for k, v in r['dps'].items() if k in ('1', '2', '3', '4')}
             _LUCI['stato'] = 'pronto'; _LUCI['errore'] = None; pausa = 10; _luci_banco(True)
             print('luci: collegato al modulo', m.get('nome'), m['ip'], 'v', m['versione'], flush=True)
+            d.set_socketTimeout(0.3)                         # 4/12: l'attesa breve, così un tocco nell'app arriva al modulo subito (con 2 s aspettava fino a 2 s)
             battito = tutto = time.time(); falliti = 0
             while True:
                 try:
