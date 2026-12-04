@@ -9,7 +9,7 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp
 const leggi = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch(e) { return d; } };
 const scrivi = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) {} };
 const euro = n => (n < .1 ? n.toFixed(3) : n.toFixed(2)).replace('.', ',') + ' $';
-const VERSIONE = '7.06';
+const VERSIONE = '7.07';
 /* 8/11 · l'app si aggiorna da sola (Maurizio: «vedo ancora il quadrato con la doppia finestra»: sul telefono restava la
    versione vecchia anche dopo averla chiusa). Quando torna in primo piano, e ogni 10 minuti, chiede al server quale
    app.js c'è adesso; se è un'altra, ricarica (mai mentre un lavoro AI è in corso) */
@@ -51,7 +51,7 @@ if (casa) scrivi('finestre-casa', casa);
 history.replaceState(null, '', location.pathname + (casa || q.get('code') ? '?' + [casa ? 'casa=' + casa : '', q.get('code') ? 'code=' + encodeURIComponent(q.get('code')) : ''].filter(Boolean).join('&') : '') + location.hash);
 
 /* ── impostazioni ─────────────────────────────────────────────────────────── */
-const IMP_PRED = {modello:'openai:gpt-image-2', qualita:'alta', chiavi:{openai:'', google:'', pexels:'', elevenlabs:''},
+const IMP_PRED = {modello:'openai:gpt-image-2', qualita:'alta', chiavi:{openai:'', google:'', pexels:'', elevenlabs:'', tuyaId:'', tuyaSegreto:''},
   video:{modello:'omni-1080p', secondi:8}, stile:'painterly', luci:{alba:true, tramonto:true, notte:true}, anima:false, elementi:['alberi','acqua'], cielo:true, tv:true, risparmio:true};
 const imp = Object.assign({}, IMP_PRED, leggi('finestre-impostazioni', {}));
 imp.elementi = (imp.elementi || []).filter(e => e !== 'fumo');   /* 5/11: il fumo lo disegna la finestra */
@@ -152,6 +152,7 @@ const gestoreCanale = {
     if (evento === 'console'){ suConsole(d); return; }
     if (evento === 'consoleScheda'){ suScheda(d); return; }
     if (evento === 'bardOra'){ if (!suonoQui()){ bardOra = d.musica || null; if (scheda === 'bard') aggiornaBard(); } return; }
+    if (evento === 'luciVere'){ LuciVere.suEvento(d); return; }   /* 4/12: il modulo delle luci vere è cambiato */
     if (evento !== 'eccomi') return;
     collegate = Date.now();
     if (d.bard){ bardTvSuona = !!d.bard.suona; if (Array.isArray(d.bard.casse)){ bardCasse = d.bard.casse; bardUscitaTv = d.bard.uscita || ''; } if (d.bard.serata) serataFino = Math.max(serataFino, Date.now() + 25000); prendiBard(d.bard.stato); if (!suonoQui() && d.bard.ora) bardOra = d.bard.ora.musica || bardOra; if (scheda === 'bard') aggiornaBard(); }
@@ -227,6 +228,7 @@ function mandaScena(subito = true){
   postaAnteprima({tipo:'scena', scena});
   clearTimeout(invio);
   if (subito) canale.manda('scena', scena); else invio = setTimeout(() => canale.manda('scena', scena), 110);
+  LuciVere.segui();   /* 4/12: con la taverna deserta in onda le luci vere vanno come quelle della taverna */
 }
 function diversa(a, b){ return ['acceso', 'paesaggio', 'ora', 'meteo', 'yt', 'nebbiaSale'].some(k => (a[k] ?? '') !== (b[k] ?? '')); }
 function cambia(parte, subito = true){ if (comandaDM()){ avvisoInMano(); return; } Object.assign(scena, parte); mandaScena(subito); if (scheda === 'finestre') aggiornaFinestre(); }
@@ -1003,7 +1005,9 @@ function disegnaEditorFumo(){
 }
 function mostraPaesaggio(p){
   const prima = scena.paesaggio;
-  cambia(Object.assign(scenaDi(p), {acceso:true}));
+  /* 4/12: si passa alla taverna deserta: le sue luci partono come quelle vere della stanza (non il contrario) */
+  const lv = prima !== p.id && haInterruttori(p) ? LuciVere.gruppi() : null;
+  cambia(Object.assign(scenaDi(p), {acceso:true}, lv ? {luci: lv} : {}));
   if (prima !== p.id) ambienteSegue();
   avviso('In onda: ' + p.nome);
   if (scheda === 'paesaggi') disegnaPaesaggi();
@@ -2967,6 +2971,7 @@ function disegnaImpostazioni(){
           <p class="nota" style="margin-top:6px">${imp.lavoriSu === 'ally' ? 'Tocchi Avvia qui e poi puoi chiudere l\'app: immagini e video li fa la Ally, accesa vicino al TV. Se non risponde, lo fa questo telefono.' : 'Immagini e video li fa questo telefono: tieni l\'app aperta su quella pagina fino alla fine.'}</p>
           <button class="btn piccolo" data-fai="mandaChiaviAlly" style="margin-top:8px">${icona('scintilla', 16)}Manda le chiavi alla Ally</button>
           <p class="nota" id="allyChiaviStato" style="margin-top:6px">Le chiavi partono chiuse con un lucchetto che solo la Ally sa aprire: in rete passa solo il pacchetto chiuso.</p></div></div>`)}
+    ${LuciVere.gruppo()}
     ${gruppo('bard', 'liuto', 'Suoni della stanza', (suonoQui() ? 'dal telefono' : 'dal TV') + (bardLibStato === 'ok' ? ' · ' + BARD_TIPI.reduce((n, t) => n + bardDi(t).length, 0) + ' suoni' : ''), `
       <div class="segmenti">${[['stanza', 'tv', 'Il TV'], [ID_TELEFONO, 'telefono', 'Questo telefono']].map(([v, ic, t]) => `<button data-fai="bardDove" data-v="${v}" aria-pressed="${bardStato.dove === v}">${icona(ic, 18)}${t}</button>`).join('')}</div>
       ${suonoQui() ? '' : `<label class="campo" style="margin-top:12px"><span>Uscita del TV</span><select data-cambia="bardUscita">
@@ -2995,6 +3000,7 @@ function disegnaImpostazioni(){
         ${cursore('vx', 'destra', 'Sposta', -30, 30, Math.round(scena.vx * 100), Math.round(scena.vx * 100))}</div>
       ${a.n === 2 && !schermi.destra ? '<p class="nota">La finestra destra non ha ancora risposto: si collega quando c\'è il secondo schermo.</p>' : ''}`)}
     <p class="nota" style="text-align:center;margin-top:18px">DMaster Atmosphere ${VERSIONE} · powered by DMaster Stage</p>`;
+  LuciVere.lega();
   for (const [id, k] of [['kOpenai','openai'], ['kGoogle','google'], ['kEleven','elevenlabs'], ['kPexels','pexels']]){ const el = document.getElementById(id); el.oninput = () => { imp.chiavi[k] = el.value.trim(); salvaImp(); if (problema && problema.tipo === 'chiave') risolto(); }; }
   nomi.forEach(nm => {
     const lega = (id, chiave) => legaCursore(id + nm, (v, o) => { o.textContent = v.toFixed(1) + '%'; assetto = assettoOPredefinito(); assetto.finestre[nm][chiave] = v / 100; mandaFori(); });
@@ -3462,6 +3468,8 @@ const AZIONI = {
   },
   lavoriSu: v => { imp.lavoriSu = v === 'telefono' ? 'telefono' : 'ally'; salvaImp(); disegnaImpostazioni(); },
   mandaChiaviAlly: () => Ally.mandaChiavi(),
+  luciChiavi: () => LuciVere.mandaChiavi(),
+  luciProva: v => LuciVere.prova(v),
   ricaricaFinestre: () => { if (canale.manda('ricarica')){ rimanda = true; avviso('Le finestre si ricaricano'); } else avviso('Non collegato', true); },
 };
 document.addEventListener('click', e => {
@@ -3473,6 +3481,7 @@ document.addEventListener('click', e => {
 /* la stanza di questo telefono (31/10): si cambia e si riparte da lì */
 document.addEventListener('change', e => {
   if (e.target.matches('[data-cambia="bardUscita"]')){ const c = bardCasse.find(x => x.id === e.target.value); mandaBard({uscitaTv: c ? {id: c.id, nome: c.nome} : null}); avviso(c ? 'Il TV suona da: ' + c.nome : 'Il TV suona dall\'uscita di Windows'); return; }
+  if (e.target.matches('[data-cambia="luciMappa"]')){ LuciVere.cambiaMappa(e.target.dataset.g, e.target.value); return; }
   if (e.target.matches('[data-cambia="accStanza"]') && e.target.value && (!casaPrivata || e.target.value !== casaPrivata.id)){ scrivi('atm-stanza', e.target.value); location.reload(); }
 });
 document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[role="switch"]')){ e.preventDefault(); e.target.click(); } });
@@ -3595,6 +3604,119 @@ const Ally = (() => {
   return {FA, avvia, mandaChiavi, lavora};
 })();
 if (LAVORATORE) Ally.lavora();
+
+/* ═══ 4/12 · LE LUCI VERE (Maurizio: «facciamo quella cosa per collegare luci sull'app alle luci reali ed alla
+   pulsantiera»). Il modulo MHCOZY a 4 canali della stanza lo comanda la Ally (pi/cuci-animazione.py, «LE LUCI VERE»).
+   Qui: le chiavi Tuya (chiuse col lucchetto delle luci della Ally: la metà privata sta solo sulla Ally), quale canale è
+   quale gruppo, la prova. Con la taverna deserta in onda le luci della taverna e quelle vere vanno insieme: un tocco qui
+   le accende davvero (mandaScena → segui), il telecomando le accende anche nella taverna (evento «luciVere»).
+   Con gli altri paesaggi il telecomando comanda solo le luci vere (Maurizio: «Restano separate»). */
+const LuciVere = (() => {
+  const BANCO = SUPABASE_URL + '/storage/v1/object/dmaster-media/finestre/banco/';
+  const BANCO_PUB = SUPABASE_URL + '/storage/v1/object/public/dmaster-media/finestre/banco/';
+  const G = ['c', 't', 'l'], NOMI = {c: 'Basse', t: 'Medie', l: 'Alte'}, SOTTO = {c: 'camini e torce da terra', t: 'torce a muro', l: 'lampadario'};
+  const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
+  const leggiB = async nome => { try { const r = await fetch(BANCO_PUB + nome + '?t=' + Date.now(), {cache: 'no-store'}); return r.ok ? await r.json() : null; } catch(e) { return null; } };
+  const scriviB = (nome, obj) => fetch(BANCO + nome, {method: 'POST', headers: {apikey: SUPABASE_CHIAVE_PUBBLICA, Authorization: 'Bearer ' + SUPABASE_CHIAVE_PUBBLICA, 'Content-Type': 'image/png', 'x-upsert': 'true'}, body: JSON.stringify(obj)});
+  let stato = null, quando = 0;
+  const pronte = () => !!(stato && stato.stato === 'pronto' && stato.gruppi && Date.now() - quando < 15 * 60e3);
+  const gruppi = () => pronte() ? {c: +!!stato.gruppi.c, t: +!!stato.gruppi.t, l: +!!stato.gruppi.l} : null;
+  const taverna = () => { const p = libreria.find(x => x.id === scena.paesaggio); return haInterruttori(p); };
+  function testoStato(){
+    if (!stato) return 'La Ally non ha ancora detto niente delle luci: dev\'essere accesa, col programma Illusionist aggiornato.';
+    if (stato.stato === 'pronto'){ const c = stato.canali || {};
+      return 'Collegate al modulo' + (stato.nome ? ' «' + stato.nome + '»' : '') + ': ' + [1, 2, 3, 4].map(n => 'canale ' + n + (c[n] ? ' acceso' : ' spento')).join(' · '); }
+    if (stato.stato === 'errore') return 'Problema: ' + (stato.errore || 'sconosciuto') + '. La Ally riprova da sola.';
+    return 'La Ally: ' + stato.stato + '.';
+  }
+  function aggiornaVista(){
+    const t = document.querySelector('#luciVereStato'); if (t) t.textContent = testoStato();
+    if (scheda === 'impostazioni' && document.querySelector('[data-ricorda="luciVere"]') && (document.querySelector('[data-ricorda="luciVere"]').dataset.pronte === 'si') !== pronte()) disegnaImpostazioni();
+    document.querySelectorAll('[data-fai="luciProva"]').forEach(b => { const n = (stato && stato.mappa || {})[b.dataset.v]; b.setAttribute('aria-pressed', String(!!(stato && stato.canali && stato.canali[n]))); });
+  }
+  /* il modulo è cambiato (telecomando, Smart Life, un tocco qui): con la taverna deserta in onda la taverna lo segue */
+  function suEvento(d){
+    if (!d || !d.gruppi) return;
+    stato = Object.assign({}, stato || {}, d, {stato: 'pronto'}); quando = Date.now(); aggiornaVista();
+    if (comandaDM() || !taverna()) return;
+    const l = Object.assign({t: 1, l: 1, c: 1}, scena.luci || {}), g = gruppi();
+    if (G.some(k => +!!l[k] !== g[k])){ scena.luci = g; scrivi('finestre-scena', scena); postaAnteprima({tipo: 'scena', scena}); if (scheda === 'finestre') aggiornaFinestre(); }
+  }
+  /* un tocco qui sulle luci della taverna (o una scena): le luci vere vanno uguali */
+  function segui(){
+    if (comandaDM() || !pronte() || !taverna()) return;
+    const l = Object.assign({t: 1, l: 1, c: 1}, scena.luci || {}), g = gruppi(), vuoi = {c: +!!l.c, t: +!!l.t, l: +!!l.l};
+    if (G.some(k => vuoi[k] !== g[k])){ canale.manda('luciVereImposta', {gruppi: vuoi}); stato.gruppi = vuoi; }
+  }
+  async function rileggi(){ const j = await leggiB('luci-vere.json'); if (j){ stato = j; quando = Date.parse(j.quando) || Date.now(); } aggiornaVista(); return j; }
+  function chiedi(){ canale.manda('luciVereChiedi', {}); }
+  function gruppo_(){
+    const ok = pronte(), m = (stato && stato.mappa) || {c: 1, t: 2, l: 3};
+    const riass = ok ? 'collegate' : stato && stato.stato === 'errore' ? 'problema' : 'da collegare';
+    const mappa = ok ? `<div class="pannello" style="margin-top:10px;padding:2px 14px 10px">
+      ${G.map(g => `<div class="riga-luce" style="display:flex;align-items:center;gap:10px;margin-top:10px">
+        <span style="flex:1;min-width:0"><b style="display:block">${NOMI[g]}</b><small class="nota" style="margin:0">${SOTTO[g]}</small></span>
+        <select data-cambia="luciMappa" data-g="${g}" aria-label="Canale delle luci ${NOMI[g].toLowerCase()}">${[1, 2, 3, 4].map(n => `<option value="${n}"${+m[g] === n ? ' selected' : ''}>Canale ${n}</option>`).join('')}</select>
+        <button class="btn piccolo" data-fai="luciProva" data-v="${g}" aria-pressed="false">${icona('luce', 16)}Prova</button></div>`).join('')}
+      <p class="nota" style="margin:10px 0 0">«Prova» accende o spegne il canale scelto: guarda quale luce cambia nella stanza e, se non è quella giusta, cambia il canale.</p></div>` : '';
+    const chiavi = `
+      ${campoChiave('kTuyaId', 'Tuya Access ID', 'Access ID del progetto', imp.chiavi.tuyaId || '', 'Dal sito <a href="https://platform.tuya.com" target="_blank" rel="noopener">platform.tuya.com</a>: Cloud → il tuo progetto → Overview.')}
+      ${campoChiave('kTuyaSeg', 'Tuya Access Secret', 'Access Secret del progetto', imp.chiavi.tuyaSegreto || '', '')}
+      <button class="btn piccolo" data-fai="luciChiavi" style="margin-top:4px">${icona('chiave', 16)}Manda le chiavi alla Ally</button>
+      <p class="nota" id="luciChiaviStato" style="margin-top:6px">Partono chiuse con un lucchetto che solo la Ally sa aprire, e restano solo lì. Servono una volta: la Ally prende dal cloud la chiave del modulo e poi gli parla in casa.</p>`;
+    return gruppo('luciVere', 'luce', 'Luci vere della stanza', riass, `
+      <p class="nota" style="margin-top:0">Con la taverna deserta in onda, il telecomando e gli interruttori dell'app accendono insieme le luci vere e quelle della taverna. Con gli altri paesaggi il telecomando comanda solo le luci vere.</p>
+      <p class="nota" id="luciVereStato" style="margin-top:6px">${esc(testoStato())}</p>
+      ${mappa}
+      ${ok ? `<details class="altra-via" style="margin-top:10px"><summary>Chiavi Tuya</summary>${chiavi}</details>` : chiavi}`).replace('<details class="gruppo"', `<details class="gruppo" data-pronte="${ok ? 'si' : 'no'}"`);
+  }
+  function lega(){
+    for (const [id, k] of [['kTuyaId', 'tuyaId'], ['kTuyaSeg', 'tuyaSegreto']]){ const el = document.getElementById(id); if (el) el.oninput = () => { imp.chiavi[k] = el.value.trim(); salvaImp(); }; }
+  }
+  function prova(g){
+    if (!pronte()) return avviso('Le luci non sono ancora collegate', true);
+    const n = +stato.mappa[g], acceso = !(stato.canali || {})[n];
+    canale.manda('luciVereImposta', {canale: n, acceso});
+    avviso('Canale ' + n + (acceso ? ' acceso' : ' spento') + ': quale luce è cambiata?');
+  }
+  function cambiaMappa(g, n){
+    const m = Object.assign({c: 1, t: 2, l: 3}, stato && stato.mappa || {}); m[g] = +n;
+    if (new Set(G.map(k => m[k])).size < 3) avviso('Attenzione: due gruppi sullo stesso canale', true);
+    canale.manda('luciVereMappa', {mappa: m}); if (stato) stato.mappa = m;
+    avviso(NOMI[g] + ' = canale ' + n);
+  }
+  async function mandaChiavi(){
+    const st = document.querySelector('#luciChiaviStato'), dici = t => { if (st) st.textContent = t; };
+    const id = (imp.chiavi.tuyaId || '').trim(), segreto = (imp.chiavi.tuyaSegreto || '').trim();
+    if (!id || !segreto){ avviso('Scrivi Access ID e Access Secret', true); return; }
+    const s = await rileggi();
+    if (!s || !s.pubblica){ avviso('La Ally non risponde: dev\'essere accesa', true); dici('La Ally non ha ancora pubblicato il suo lucchetto delle luci: dev\'essere accesa, col programma Illusionist aggiornato (si aggiorna da solo entro 10 minuti).'); return; }
+    try {
+      dici('Chiudo le chiavi col lucchetto della Ally…');
+      const pub = await crypto.subtle.importKey('jwk', s.pubblica, {name: 'RSA-OAEP', hash: 'SHA-256'}, false, ['encrypt']);
+      const aes = await crypto.subtle.generateKey({name: 'AES-GCM', length: 256}, true, ['encrypt']);
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const dati = await crypto.subtle.encrypt({name: 'AES-GCM', iv}, aes, new TextEncoder().encode(JSON.stringify({id, segreto, regione: 'eu'})));
+      const chiave = await crypto.subtle.encrypt({name: 'RSA-OAEP'}, pub, await crypto.subtle.exportKey('raw', aes));
+      const q = new Date().toISOString();
+      const r = await scriviB('ally-tuya.json', {quando: q, chiave: b64(chiave), iv: b64(iv), dati: b64(dati)});
+      if (!r.ok) throw new Error('rete ' + r.status);
+      canale.manda('luciVereChiavi', {});
+      dici('Mandate: aspetto che la Ally le apra e trovi il modulo…');
+      for (let i = 0; i < 40; i++){
+        await new Promise(ok => setTimeout(ok, 5000));
+        const t = await leggiB('ally-tuya.json');
+        if (t && t.letto === q && t.esito !== 'ok'){ dici('La Ally non è riuscita ad aprirle: ' + t.esito); avviso('Chiavi non aperte', true); return; }
+        const v = await rileggi();
+        if (t && t.letto === q && v && v.stato === 'pronto'){ dici('Fatto: la Ally parla col modulo ✓'); avviso('Luci vere collegate'); disegnaImpostazioni(); return; }
+        if (t && t.letto === q && v) dici('Chiavi aperte ✓ · la Ally: ' + (v.stato === 'errore' ? 'problema: ' + v.errore : v.stato));
+      }
+      dici('La Ally non ha ancora finito: guarda qui fra qualche minuto.');
+    } catch(e) { avviso('Non riesco a mandarle: ' + (e && e.message || e), true); dici('Non riuscito: ' + (e && e.message || e)); }
+  }
+  return {suEvento, segui, rileggi, chiedi, gruppo: gruppo_, lega, prova, cambiaMappa, mandaChiavi, gruppi};
+})();
+setTimeout(() => { LuciVere.rileggi(); LuciVere.chiedi(); }, 4000);
 
 /* ═══ 22/11 · A CHE PUNTO È LA ALLY (Maurizio: «sarebbe utile su app su phone monitorare andamento, non ho idea se stia
    girando o se ci siano problemi e dove siamo»). Sul telefono, una fascia in alto: mentre la Ally lavora (o ha finito da

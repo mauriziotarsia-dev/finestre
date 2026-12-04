@@ -1351,6 +1351,343 @@ def ascolta_spinte(casa):
         time.sleep(pausa); pausa = min(120, pausa * 2)
 
 
+# ── LE LUCI VERE (4/12) ──────────────────────────────────────────────────────────────────────────────────────────────
+# Maurizio: «facciamo quella cosa per collegare luci sull'app alle luci reali ed alla pulsantiera». Nella stanza le tre
+# luci (basse = camini e torce da terra, medie = torce a muro, alte = lampadario) vanno a un modulo MHCOZY a 4 canali
+# (Wi-Fi Tuya + radio 433 col telecomando). La Ally parla al modulo nella rete di casa (tinytuya, protocollo locale
+# Tuya: niente cloud a ogni tocco) e fa da ponte col canale della stanza:
+#   · il modulo cambia (telecomando, Smart Life, app) → evento «luciVere» {canali, gruppi, mappa} a schermi e telefono;
+#     con la taverna deserta in onda gli schermi accendono e spengono le luci della taverna;
+#   · «luciVereImposta» {gruppi:{c,t,l}} oppure {canale, acceso} → la Ally accende o spegne il canale;
+#   · «luciVereMappa» {mappa:{c,t,l}} → quale canale è quale gruppo; «luciVereChiedi» → ridice lo stato.
+# La chiave locale del modulo si prende una volta sola dal cloud Tuya (account sviluppatori di Maurizio): Access ID e
+# Secret arrivano dal telefono chiusi col lucchetto della Ally (RSA-OAEP + AES-GCM, la chiave privata sta solo qui, in
+# Illusionist/luci) e restano solo su questo computer. In rete (finestre/banco/luci-vere.json) va solo lo stato.
+LUCI_CART = os.path.join(os.path.expanduser('~'), 'Illusionist', 'luci')
+LUCI_GRUPPI = ('c', 't', 'l')
+_LUCI = {'stato': 'inizio', 'errore': None, 'canali': {}, 'mappa': {'c': 1, 't': 2, 'l': 3}, 'nome': None,
+         'pubblica': None, 'candidati': None, 'scritto': 0.0, 'firma': None}
+import queue as _queue
+_LUCI_COMANDI = _queue.Queue()      # dal canale al filo del modulo
+_LUCI_USCITA = _queue.Queue()       # dal filo del modulo al canale (eventi da mandare)
+
+
+def _luci_file(nome): return os.path.join(LUCI_CART, nome)
+
+
+def _luci_leggi(nome, pred=None):
+    try: return json.load(open(_luci_file(nome), encoding='utf-8'))
+    except Exception: return pred
+
+
+def _luci_salva(nome, d):
+    os.makedirs(LUCI_CART, exist_ok=True)
+    t = _luci_file(nome) + '.tmp'
+    with open(t, 'w', encoding='utf-8') as f: json.dump(d, f)
+    os.replace(t, _luci_file(nome))
+
+
+def _luci_moduli():
+    """tinytuya e cryptography: se mancano si installano (una volta) con pip, senza finestre"""
+    try:
+        import tinytuya, cryptography  # noqa
+        return tinytuya
+    except ImportError: pass
+    _LUCI['stato'] = 'installo tinytuya'; _luci_banco(True)
+    fl = getattr(subprocess, 'CREATE_NO_WINDOW', 0) if os.name == 'nt' else 0
+    for extra in ([], ['--user']):
+        try:
+            subprocess.run([sys.executable, '-m', 'pip', 'install', '--quiet', '--disable-pip-version-check'] + extra + ['tinytuya', 'cryptography'],
+                           creationflags=fl, timeout=900, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            import importlib, site
+            importlib.invalidate_caches()
+            try:
+                u = site.getusersitepackages()
+                if u not in sys.path: sys.path.append(u)
+            except Exception: pass
+            import tinytuya, cryptography  # noqa
+            return tinytuya
+        except Exception as e: err = e
+    raise RuntimeError('tinytuya non installato: ' + str(err))
+
+
+def _luci_lucchetto():
+    """la coppia di chiavi della Ally per le luci: privata in Illusionist/luci/lucchetto.pem, pubblica (JWK) in rete"""
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    from cryptography.hazmat.primitives import serialization
+    p = _luci_file('lucchetto.pem')
+    if os.path.exists(p):
+        pr = serialization.load_pem_private_key(open(p, 'rb').read(), password=None)
+    else:
+        pr = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        os.makedirs(LUCI_CART, exist_ok=True)
+        open(p, 'wb').write(pr.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
+    n = pr.public_key().public_numbers()
+    b64u = lambda i: base64.urlsafe_b64encode(i.to_bytes((i.bit_length() + 7) // 8, 'big')).rstrip(b'=').decode()
+    _LUCI['pubblica'] = {'kty': 'RSA', 'n': b64u(n.n), 'e': b64u(n.e), 'alg': 'RSA-OAEP-256', 'ext': True}
+    return pr
+
+
+def _luci_apri_chiavi(pr):
+    """legge finestre/banco/ally-tuya.json (le chiavi Tuya chiuse dal telefono): se ce n'è uno nuovo lo apre e le salva qui"""
+    from cryptography.hazmat.primitives.asymmetric import padding
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    try: j = json.loads(_chiedi('GET', f'/storage/v1/object/public/{DEPOSITO}/finestre/banco/ally-tuya.json?t={int(time.time())}'))
+    except Exception: return False
+    if not j or not j.get('dati') or j.get('quando') == (_luci_leggi('tuya.json', {}) or {}).get('quando'): return False
+    esito = 'ok'
+    try:
+        k = pr.decrypt(base64.b64decode(j['chiave']), padding.OAEP(mgf=padding.MGF1(hashes.SHA256()), algorithm=hashes.SHA256(), label=None))
+        d = json.loads(AESGCM(k).decrypt(base64.b64decode(j['iv']), base64.b64decode(j['dati']), None))
+        if not d.get('id') or not d.get('segreto'): raise ValueError('mancano Access ID o Secret')
+        _luci_salva('tuya.json', {'id': d['id'].strip(), 'segreto': d['segreto'].strip(), 'regione': d.get('regione') or 'eu', 'quando': j.get('quando')})
+        try: os.remove(_luci_file('modulo.json'))           # chiavi nuove: il modulo si ricerca
+        except OSError: pass
+    except Exception as e: esito = 'errore: ' + str(e)[:160]
+    try: _chiedi('POST', f'/storage/v1/object/{DEPOSITO}/finestre/banco/ally-tuya.json', json.dumps({'letto': j.get('quando'), 'esito': esito,
+               'quando': time.strftime('%Y-%m-%dT%H:%M:%S')}).encode(), 'image/png', {'x-upsert': 'true', 'cache-control': 'no-cache'})
+    except Exception: pass
+    return esito == 'ok'
+
+
+def _luci_gruppi():
+    m, c = _LUCI['mappa'], _LUCI['canali']
+    return {g: (1 if c.get(str(m.get(g))) else 0) for g in LUCI_GRUPPI}
+
+
+def _luci_banco(forza=False):
+    """lo stato in finestre/banco/luci-vere.json (al più ogni 20 s, subito se cambia qualcosa) e, se cambia, l'evento"""
+    d = {'stato': _LUCI['stato'], 'errore': _LUCI['errore'], 'nome': _LUCI['nome'], 'canali': _LUCI['canali'], 'gruppi': _luci_gruppi(),
+         'mappa': _LUCI['mappa'], 'pubblica': _LUCI['pubblica'], 'candidati': _LUCI['candidati']}
+    firma = json.dumps(d, sort_keys=True)
+    if firma == _LUCI['firma'] and not forza and time.time() - _LUCI['scritto'] < 300: return
+    cambiato = firma != _LUCI['firma']
+    _LUCI['firma'] = firma; _LUCI['scritto'] = time.time()
+    d['quando'] = time.strftime('%Y-%m-%dT%H:%M:%S')
+    try: _chiedi('POST', f'/storage/v1/object/{DEPOSITO}/finestre/banco/luci-vere.json', json.dumps(d).encode(), 'image/png', {'x-upsert': 'true', 'cache-control': 'no-cache'})
+    except Exception as e: print('luci: stato non scritto:', e, file=sys.stderr, flush=True)
+    if cambiato or forza: _luci_evento()
+
+
+def _luci_evento():
+    if _LUCI['stato'] == 'pronto':
+        _LUCI_USCITA.put(('luciVere', {'canali': _LUCI['canali'], 'gruppi': _luci_gruppi(), 'mappa': _LUCI['mappa'], 'nome': _LUCI['nome'],
+                                       'quando': int(time.time() * 1000)}))
+
+
+def _luci_ip_locale():
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try: s.connect(('10.255.255.255', 1)); return s.getsockname()[0]
+    finally: s.close()
+
+
+def _luci_porte_aperte():
+    """gli apparecchi della rete di casa con la porta Tuya (6668) aperta: niente UDP, così non serve aprire il firewall"""
+    base = _luci_ip_locale().rsplit('.', 1)[0]; aperti = []
+
+    def prova(i):
+        ip = f'{base}.{i}'
+        try:
+            with socket.create_connection((ip, 6668), timeout=0.6): aperti.append(ip)
+        except OSError: pass
+    fili = [threading.Thread(target=prova, args=(i,), daemon=True) for i in range(1, 255)]
+    for t in fili: t.start()
+    for t in fili: t.join(3)
+    return aperti
+
+
+def _luci_trova(tt):
+    """il modulo: dal cloud Tuya id e chiave locale (una volta), poi l'indirizzo in casa e la versione del protocollo"""
+    m = _luci_leggi('modulo.json')
+    if not m:
+        cr = _luci_leggi('tuya.json')
+        if not cr: _LUCI['stato'] = 'aspetto le chiavi Tuya'; return None
+        _LUCI['stato'] = 'chiedo al cloud Tuya'; _luci_banco()
+        c = tt.Cloud(apiRegion=cr.get('regione') or 'eu', apiKey=cr['id'], apiSecret=cr['segreto'])
+        if getattr(c, 'error', None): raise RuntimeError('cloud Tuya: ' + json.dumps(c.error)[:200])
+        dev = c.getdevices(verbose=False, include_map=True)
+        if not isinstance(dev, list): raise RuntimeError('cloud Tuya: ' + json.dumps(dev)[:200])
+        _LUCI['candidati'] = [{'nome': x.get('name'), 'prodotto': x.get('product_name'), 'tipo': x.get('category')} for x in dev][:12]
+        def punti(x):
+            mp = json.dumps(x.get('mapping') or {}); s = 0
+            s += 4 if 'switch_4' in mp else 0
+            s += 2 if (x.get('category') or '') in ('kg', 'tdq', 'cz', 'pc') else 0
+            s += 2 if re.search(r'mhcozy|4\s*ch|4ch|4 canali|relay|rel[eè]', ((x.get('name') or '') + ' ' + (x.get('product_name') or '')).lower()) else 0
+            return s
+        dev = sorted([x for x in dev if x.get('key')], key=punti, reverse=True)
+        if not dev: raise RuntimeError('nel progetto Tuya non c\'è nessun apparecchio: collega l\'account di Smart Life (Devices → Link App Account)')
+        x = dev[0]
+        m = {'id': x['id'], 'chiave': x['key'], 'nome': x.get('name') or x.get('product_name') or 'modulo', 'mac': (x.get('mac') or '').lower(),
+             'v_cloud': x.get('version')}
+        _luci_salva('modulo.json', m)
+    _LUCI['nome'] = m.get('nome')
+    if m.get('ip') and m.get('versione'): return m
+    _LUCI['stato'] = 'cerco il modulo in casa'; _luci_banco()
+    ips = _luci_porte_aperte()
+    mac = (m.get('mac') or '').replace(':', '-').lower()
+    if mac:                                                   # dopo la ricerca la tabella ARP sa che indirizzo ha il MAC del modulo
+        try:
+            arp = subprocess.run(['arp', '-a'], capture_output=True, text=True, timeout=20,
+                                 creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0) if os.name == 'nt' else 0).stdout.lower().replace(':', '-')
+            for riga in arp.splitlines():
+                if mac in riga:
+                    ip = riga.split()[0]
+                    ips = [ip] + [x for x in ips if x != ip]
+        except Exception: pass
+    versioni = [3.5, 3.4, 3.3, 3.1]
+    try:
+        vc = float(m.get('v_cloud') or 0)
+        if vc in versioni: versioni = [vc] + [x for x in versioni if x != vc]
+    except ValueError: pass
+    for ip in ips:
+        for v in versioni:
+            try:
+                d = tt.OutletDevice(m['id'], ip, m['chiave'], version=v); d.set_socketTimeout(3); d.set_socketRetryLimit(1)
+                r = d.status()
+                try: d.close()
+                except Exception: pass
+                if isinstance(r, dict) and 'dps' in r:
+                    m.update(ip=ip, versione=v); _luci_salva('modulo.json', m); return m
+            except Exception: pass
+    raise RuntimeError('modulo non trovato nella rete di casa (la Ally è sullo stesso Wi-Fi?)')
+
+
+def luci_vere(casa):
+    """il filo del modulo: si collega, ascolta i cambi (telecomando compreso), esegue i comandi; se cade si ricollega"""
+    os.makedirs(LUCI_CART, exist_ok=True)
+    mp = _luci_leggi('mappa.json')
+    if mp: _LUCI['mappa'] = mp
+    pausa = 10; pr = None; tt = None; ultima_chiave = 0.0
+    while True:
+        d = None
+        try:
+            if tt is None: tt = _luci_moduli()
+            if pr is None: pr = _luci_lucchetto(); _luci_banco(True)
+            if not _luci_leggi('tuya.json') or time.time() - ultima_chiave > 600:
+                ultima_chiave = time.time(); _luci_apri_chiavi(pr)
+            m = _luci_trova(tt)
+            if not m:
+                _luci_banco()
+                try:
+                    c = _LUCI_COMANDI.get(timeout=60)
+                    if c[0] == 'chiavi': ultima_chiave = 0.0
+                    elif c[0] == 'chiedi': _luci_banco(True)
+                except _queue.Empty: pass
+                continue
+            d = tt.OutletDevice(m['id'], m['ip'], m['chiave'], version=m['versione'])
+            d.set_socketPersistent(True); d.set_socketTimeout(2)
+            r = d.status()
+            if not (isinstance(r, dict) and 'dps' in r): raise RuntimeError('il modulo non risponde: ' + json.dumps(r)[:160])
+            _LUCI['canali'] = {k: bool(v) for k, v in r['dps'].items() if k in ('1', '2', '3', '4')}
+            _LUCI['stato'] = 'pronto'; _LUCI['errore'] = None; pausa = 10; _luci_banco(True)
+            print('luci: collegato al modulo', m.get('nome'), m['ip'], 'v', m['versione'], flush=True)
+            battito = tutto = time.time(); falliti = 0
+            while True:
+                try:
+                    while True:
+                        c = _LUCI_COMANDI.get_nowait()
+                        if c[0] == 'imposta':
+                            p = c[1] or {}
+                            vuoi = {}
+                            if isinstance(p.get('gruppi'), dict):
+                                for g, v in p['gruppi'].items():
+                                    if g in LUCI_GRUPPI and _LUCI['mappa'].get(g): vuoi[str(_LUCI['mappa'][g])] = bool(v)
+                            if p.get('canale'): vuoi[str(int(p['canale']))] = bool(p.get('acceso'))
+                            for dp, v in vuoi.items():
+                                if _LUCI['canali'].get(dp) != v:
+                                    rr = d.set_value(int(dp), v)
+                                    if isinstance(rr, dict) and 'dps' in rr: _LUCI['canali'].update({k: bool(x) for k, x in rr['dps'].items() if k in ('1', '2', '3', '4')})
+                                    else: _LUCI['canali'][dp] = v
+                            _luci_banco(True)
+                        elif c[0] == 'mappa':
+                            mm = {g: int(v) for g, v in (c[1].get('mappa') or {}).items() if g in LUCI_GRUPPI and str(v).isdigit() and 1 <= int(v) <= 4}
+                            if len(mm) == 3: _LUCI['mappa'] = mm; _luci_salva('mappa.json', mm); _luci_banco(True)
+                        elif c[0] == 'chiedi': _luci_banco(True)
+                        elif c[0] == 'chiavi': _luci_apri_chiavi(pr)
+                except _queue.Empty: pass
+                r = d.receive()
+                if isinstance(r, dict) and isinstance(r.get('dps'), dict):
+                    nuovi = {k: bool(v) for k, v in r['dps'].items() if k in ('1', '2', '3', '4')}
+                    if nuovi and any(_LUCI['canali'].get(k) != v for k, v in nuovi.items()):
+                        _LUCI['canali'].update(nuovi); _luci_banco(True)
+                elif isinstance(r, dict) and r.get('Error') and 'Timeout' not in str(r.get('Error')):
+                    falliti += 1
+                    if falliti > 3: raise RuntimeError('modulo: ' + str(r.get('Error'))[:120])
+                if time.time() - battito > 9:
+                    battito = time.time(); d.heartbeat(nowait=True)
+                if time.time() - tutto > 60:
+                    tutto = time.time(); r = d.status()
+                    if isinstance(r, dict) and 'dps' in r:
+                        falliti = 0
+                        nuovi = {k: bool(v) for k, v in r['dps'].items() if k in ('1', '2', '3', '4')}
+                        if any(_LUCI['canali'].get(k) != v for k, v in nuovi.items()): _LUCI['canali'].update(nuovi)
+                        _luci_banco()
+                    else:
+                        falliti += 1
+                        if falliti > 2: raise RuntimeError('il modulo non risponde più')
+        except Exception as e:
+            _LUCI['stato'] = 'errore'; _LUCI['errore'] = str(e)[:240]
+            print('luci:', e, file=sys.stderr, flush=True)
+            try: _luci_banco(True)
+            except Exception: pass
+            m = _luci_leggi('modulo.json')
+            if m and m.get('ip') and pausa >= 40:              # dopo qualche tentativo: l'indirizzo può essere cambiato, si ricerca
+                m.pop('ip', None); m.pop('versione', None); _luci_salva('modulo.json', m)
+        finally:
+            try:
+                if d: d.close()
+            except Exception: pass
+        time.sleep(pausa); pausa = min(300, pausa * 2)
+
+
+def luci_canale(casa):
+    """il filo del canale della stanza per le luci: riceve i comandi, manda lo stato"""
+    tema = 'realtime:finestre-' + casa
+    url = 'wss://' + URL.split('//', 1)[1] + '/realtime/v1/websocket?apikey=' + CHIAVE_PUBBLICA + '&vsn=1.0.0'
+    eventi = {'luciVereImposta': 'imposta', 'luciVereMappa': 'mappa', 'luciVereChiedi': 'chiedi', 'luciVereChiavi': 'chiavi'}
+    pausa = 5
+    while True:
+        s = None
+        try:
+            s, buf = _ws_apri(url); s.settimeout(0.3)
+            _ws_manda(s, json.dumps({'topic': tema, 'event': 'phx_join', 'ref': '1', 'join_ref': '1', 'payload': {'config': {
+                'broadcast': {'ack': False, 'self': False}, 'presence': {'key': ''}, 'postgres_changes': [], 'private': False}}}))
+            n = 1; battito = sentito = time.time(); parz = []; _LUCI_COMANDI.put(('chiedi', {}))
+            while True:
+                if time.time() - battito > 25:
+                    n += 1; battito = time.time()
+                    _ws_manda(s, json.dumps({'topic': 'phoenix', 'event': 'heartbeat', 'payload': {}, 'ref': str(n)}))
+                if time.time() - sentito > 70: raise OSError('il canale tace')
+                try:
+                    while True:
+                        ev, p = _LUCI_USCITA.get_nowait(); n += 1
+                        _ws_manda(s, json.dumps({'topic': tema, 'event': 'broadcast', 'ref': str(n), 'join_ref': '1',
+                                                 'payload': {'type': 'broadcast', 'event': ev, 'payload': p}}))
+                except _queue.Empty: pass
+                try: c = s.recv(65536)
+                except (socket.timeout, TimeoutError): c = None
+                if c == b'': raise OSError('canale chiuso')
+                if c: buf += c
+                for op, dd in _ws_messaggi(buf, parz):
+                    if op == 9: _ws_manda(s, dd, 10)
+                    elif op == 8: raise OSError('canale chiuso dal servizio')
+                    elif op == 1:
+                        m = json.loads(dd); ev = m.get('event'); corpo = m.get('payload') or {}
+                        sentito = time.time()
+                        if ev == 'phx_reply' and corpo.get('status') not in (None, 'ok'): raise OSError('canale: ' + json.dumps(corpo)[:120])
+                        elif ev in ('phx_error', 'phx_close'): raise OSError('canale: ' + ev)
+                        elif ev == 'broadcast' and corpo.get('event') in eventi:
+                            _LUCI_COMANDI.put((eventi[corpo['event']], corpo.get('payload') or {})); pausa = 5
+        except Exception as e:
+            print('luci: canale giù (' + str(e)[:100] + '), riprovo fra', pausa, 's', file=sys.stderr, flush=True)
+        finally:
+            try:
+                if s: s.close()
+            except Exception: pass
+        time.sleep(pausa); pausa = min(120, pausa * 2)
+
+
 def _aspetta(fatti, casa, forza, chi):
     """Fra un giro e l'altro (vedi «LA SPINTA»): 20 secondi se c'è lavoro in corso o in sospeso; altrimenti si dorme
     finché qualcuno chiama (col canale su: al massimo 10 minuti; senza: un minuto)."""
@@ -1932,6 +2269,9 @@ def main():
         threading.Thread(target=lavoratore_chrome, args=(o.casa, o.chi), daemon=True).start()
     if o.casa and not o.una and not ACCESSO:                   # la spinta: solo sul canale del link (la stanza privata resta al giro leggero al minuto)
         threading.Thread(target=ascolta_spinte, args=(o.casa,), daemon=True).start()
+    if o.casa and not o.una and 'ally' in o.chi.lower() and not ACCESSO and not o.abbina:   # 4/12: le luci vere (vedi «LE LUCI VERE»)
+        threading.Thread(target=luci_vere, args=(o.casa,), daemon=True).start()
+        threading.Thread(target=luci_canale, args=(o.casa,), daemon=True).start()
     if o.casa and o.pieno:
         while True:
             if not o.una: aggiornati()

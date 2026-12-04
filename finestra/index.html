@@ -764,6 +764,10 @@ if (anteprima){
       else if (evento === 'lampo') scocca();
       else if (evento === 'effetto') effetto(dati || {});
       else if (evento === 'tv'){ if (daDM) suTv(dati, rispondi); }
+      else if (evento === 'luciVere'){   /* 4/12: il modulo delle luci vere della stanza (lo comanda la Ally): con la taverna deserta in onda la taverna le segue */
+        const g = dati && dati.gruppi, f0 = vista.fonti && vista.fonti[0];
+        if (g && f0 && f0.lTex && scena && !scena.yt){ const l = Object.assign({t: 1, l: 1, c: 1}, scena.luci || {}), n = {c: +!!g.c, t: +!!g.t, l: +!!g.l};
+          if (['c', 't', 'l'].some(k => +!!l[k] !== n[k])) applica(Object.assign({}, scena, {luci: n, quando: Date.now()})); } }
       else if (evento === 'rileggi') rileggi();   /* 2/12: file del paesaggio cambiati (lo manda Claude o l'app) */
       else if (evento === 'fori') calibra(dati);
       else if (evento === 'radarVerso'){   /* 17/11: {specchio:true} se destra e sinistra vanno al contrario */
