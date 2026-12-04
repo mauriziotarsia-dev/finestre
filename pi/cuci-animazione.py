@@ -1519,7 +1519,7 @@ def _luci_trova(tt):
         if not dev: raise RuntimeError('nel progetto Tuya non c\'è nessun apparecchio: collega l\'account di Smart Life (Devices → Link App Account)')
         x = dev[0]
         m = {'id': x['id'], 'chiave': x['key'], 'nome': x.get('name') or x.get('product_name') or 'modulo', 'mac': (x.get('mac') or '').lower(),
-             'v_cloud': x.get('version')}
+             'v_cloud': x.get('version'), 'ip_pubblico': x.get('last_ip') or x.get('ip')}
         _luci_salva('modulo.json', m)
     _LUCI['nome'] = m.get('nome')
     if m.get('ip') and m.get('versione'): return m
@@ -1552,8 +1552,18 @@ def _luci_trova(tt):
             except Exception: pass
     try: mio = _luci_ip_locale()
     except Exception: mio = '?'
+    try: fuori = urllib.request.urlopen('https://api.ipify.org', timeout=10).read().decode().strip()
+    except Exception: fuori = '?'
+    in_arp = False
+    try:
+        arp = subprocess.run(['arp', '-a'], capture_output=True, text=True, timeout=20,
+                             creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0) if os.name == 'nt' else 0).stdout.lower().replace(':', '-')
+        in_arp = bool(mac) and mac in arp
+        vicini = len([r for r in arp.splitlines() if r.strip().startswith(mio.rsplit('.', 1)[0] + '.')])
+    except Exception: vicini = '?'
     raise RuntimeError('modulo non trovato nella rete di casa (la Ally è sullo stesso Wi-Fi?) · Ally ' + mio + ' · porta Tuya aperta su: ' + (', '.join(ips) or 'nessuno')
-                       + (' · MAC del modulo ' + mac if mac else ''))
+                       + (' · MAC del modulo ' + mac + (' (visto in rete)' if in_arp else ' (non visto in rete)') if mac else '')
+                       + ' · apparecchi visti in rete: ' + str(vicini) + ' · internet della Ally ' + fuori + ' · internet del modulo ' + str(m.get('ip_pubblico') or '?'))
 
 
 def luci_vere(casa):
