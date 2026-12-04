@@ -1500,6 +1500,7 @@ def _luci_porte_aperte():
 def _luci_trova(tt):
     """il modulo: dal cloud Tuya id e chiave locale (una volta), poi l'indirizzo in casa e la versione del protocollo"""
     m = _luci_leggi('modulo.json')
+    if m and 'ip_pubblico' not in m and not m.get('ip'): m = None          # salvato dalla prima versione: si richiede al cloud
     if not m:
         cr = _luci_leggi('tuya.json')
         if not cr: _LUCI['stato'] = 'aspetto le chiavi Tuya'; return None
