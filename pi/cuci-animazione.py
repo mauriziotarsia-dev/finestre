@@ -1550,7 +1550,10 @@ def _luci_trova(tt):
                 if isinstance(r, dict) and 'dps' in r:
                     m.update(ip=ip, versione=v); _luci_salva('modulo.json', m); return m
             except Exception: pass
-    raise RuntimeError('modulo non trovato nella rete di casa (la Ally è sullo stesso Wi-Fi?)')
+    try: mio = _luci_ip_locale()
+    except Exception: mio = '?'
+    raise RuntimeError('modulo non trovato nella rete di casa (la Ally è sullo stesso Wi-Fi?) · Ally ' + mio + ' · porta Tuya aperta su: ' + (', '.join(ips) or 'nessuno')
+                       + (' · MAC del modulo ' + mac if mac else ''))
 
 
 def luci_vere(casa):
