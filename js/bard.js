@@ -125,24 +125,27 @@ const BARD_VITA = [
    varia:['', 'a quieter evening, fewer voices, a few low conversations', 'a lively crowd, louder, a few cheers']},
   {id:'camino', nome:'Camino', med:'fuoco', modo:'letto', vol:.3, n:2, interno:true,
    prompt:'A large stone fireplace with a crackling wood fire, steady, warm, nothing else', varia:['', 'logs popping and hissing now and then']},
-  {id:'boccali', nome:'Boccali', med:'boccale', modo:'colpo', vol:.32, ogni:[18, 55], n:4, interno:true, parole:/tavern|locand|osteria/, ore:['giorno', 'tramonto'],
-   prompt:'In a medieval tavern, nothing else', varia:['two pewter tankards clinking and a short cheer', 'a wooden tankard set down hard on a table', 'ale poured from a barrel tap into a mug', 'several mugs clinking at a table']},
-  {id:'risata', nome:'Risate', med:'boccale', modo:'gesto', vol:.34, n:4, interno:true, parole:/tavern|locand|osteria/,
-   prompt:'In a medieval tavern, a few seconds, no clear words, nothing else', varia:['a burst of hearty laughter from a group of men', 'a woman laughing and a man joining in', 'a table of drinkers laughing loudly', 'a short chuckle and applause']},
+  {id:'boccali', nome:'Boccali', med:'boccale', modo:'colpo', vol:.32, ogni:[18, 55], n:10, interno:true, parole:/tavern|locand|osteria/, ore:['giorno', 'tramonto'],
+   prompt:'In a medieval tavern, nothing else', varia:['two pewter tankards clinking and a short cheer', 'a wooden tankard set down hard on a table', 'ale poured from a barrel tap into a mug', 'several mugs clinking at a table',
+     'a wooden cup set down softly on a table', 'a clay mug put down and slid across the table', 'two cups clinking and a short laugh', 'a long gulp and a tankard thumped down', 'wine poured from a clay jug into a cup', 'cups knocking together in a quiet toast']},
+  {id:'risata', nome:'Risate', med:'boccale', modo:'gesto', vol:.34, n:8, interno:true, parole:/tavern|locand|osteria/,
+   prompt:'In a medieval tavern, a few seconds, no clear words, nothing else', varia:['a burst of hearty laughter from a group of men', 'a woman laughing and a man joining in', 'a table of drinkers laughing loudly', 'a short chuckle and applause',
+     'an old man wheezing with laughter', 'two men laughing at a joke, then calming down', 'a young woman giggling', 'one loud guffaw and a hand slapping the table']},
   {id:'sedie', nome:'Sedie e tavoli', med:'porta', modo:'colpo', vol:.26, ogni:[45, 140], n:3, interno:true, parole:/tavern|locand|osteria/, ore:['giorno', 'tramonto'],
    prompt:'In a medieval tavern with a stone floor, nothing else', varia:['a heavy wooden chair dragged on the floor', 'a bench scraping and someone sitting down', 'a fist knocking twice on a wooden table']},
-  {id:'impasto', nome:'Pane impastato', med:'fuoco', modo:'colpo', vol:.26, ogni:[25, 70], n:3, interno:true, parole:/tavern|locand|osteria/, ore:['alba'],
-   prompt:'In a quiet medieval kitchen at dawn, a woman kneading bread dough on a floured wooden table, soft thumps, nothing else', varia:['', 'folding and slapping the dough twice', 'dusting flour and pressing the dough']},
-  {id:'stoviglie', nome:'Stoviglie', med:'boccale', modo:'colpo', vol:.22, ogni:[20, 60], n:3, interno:true, parole:/tavern|locand|osteria/, ore:['giorno'],
-   prompt:'In a medieval tavern, nothing else', varia:['a wooden spoon scraping a clay bowl of soup', 'clay plates stacked on a wooden table', 'a ladle knocking on an iron pot']},
-  {id:'scopa', nome:'Scopa', med:'porta', modo:'colpo', vol:.2, ogni:[60, 180], n:3, interno:true, parole:/tavern|locand|osteria/, ore:['notte'],
-   prompt:'A straw broom slowly sweeping a stone floor in an empty medieval tavern at night, heard from across the room, nothing else', varia:['', 'a few slow strokes and a pause', 'sweeping under a bench']},
-  {id:'russare', nome:'Uno che dorme', med:'civetta', modo:'colpo', vol:.16, ogni:[30, 90], n:3, interno:true, parole:/tavern|locand|osteria/, ore:['notte'],
-   prompt:'A man snoring softly, asleep on a tavern table, heard from across a quiet room at night, nothing else', varia:['', 'a deep slow snore and a sigh', 'snoring and mumbling in his sleep']},
-  {id:'dadi', nome:'Dadi', med:'boccale', modo:'gesto', vol:.34, n:3, interno:true, parole:/tavern|locand|osteria/,
-   prompt:'Bone dice rolled and tumbling on a wooden tavern table, nothing else', varia:['', 'dice shaken in a leather cup and thrown on the table', 'dice rolled and a short groan']},
-  {id:'voci', nome:'Voci al tavolo', med:'boccale', modo:'gesto', vol:.3, n:3, interno:true, parole:/tavern|locand|osteria/,
-   prompt:'Two or three men talking in low voices at a medieval tavern table, close by, no clear words, a few seconds, no music', varia:['', 'a man telling a story and another answering', 'a friendly murmur and a short laugh']},
+  {id:'impasto', nome:'Pane impastato', med:'fuoco', modo:'colpo', vol:.26, ogni:[25, 70], n:5, interno:true, parole:/tavern|locand|osteria/, ore:['alba'],
+   prompt:'In a quiet medieval kitchen at dawn, a woman kneading bread dough on a floured wooden table, soft thumps, nothing else', varia:['', 'folding and slapping the dough twice', 'dusting flour and pressing the dough', 'kneading while softly humming', 'a ball of dough dropped into a wooden bowl']},
+  {id:'stoviglie', nome:'Stoviglie', med:'boccale', modo:'colpo', vol:.22, ogni:[20, 60], n:6, interno:true, parole:/tavern|locand|osteria/, ore:['giorno'],
+   prompt:'In a medieval tavern, nothing else', varia:['a wooden spoon scraping a clay bowl of soup', 'clay plates stacked on a wooden table', 'a ladle knocking on an iron pot', 'a spoon tapping the rim of a wooden bowl', 'a knife cutting bread on a wooden board', 'a wooden bowl set down on the table']},
+  {id:'scopa', nome:'Scopa', med:'porta', modo:'colpo', vol:.2, ogni:[60, 180], n:5, interno:true, parole:/tavern|locand|osteria/, ore:['notte'],
+   prompt:'A straw broom slowly sweeping a stone floor in an empty medieval tavern at night, heard from across the room, nothing else', varia:['', 'a few slow strokes and a pause', 'sweeping under a bench', 'the broom knocking against a bench leg', 'sweeping near the hearth, embers crackling softly']},
+  {id:'russare', nome:'Uno che dorme', med:'civetta', modo:'colpo', vol:.16, ogni:[30, 90], n:5, interno:true, parole:/tavern|locand|osteria/, ore:['notte'],
+   prompt:'A man snoring softly, asleep on a tavern table, heard from across a quiet room at night, nothing else', varia:['', 'a deep slow snore and a sigh', 'snoring and mumbling in his sleep', 'a light snore that stops and starts again', 'heavy sleeping breath and a shift on a wooden bench']},
+  {id:'dadi', nome:'Dadi', med:'boccale', modo:'gesto', vol:.34, n:6, interno:true, parole:/tavern|locand|osteria/,
+   prompt:'Bone dice rolled and tumbling on a wooden tavern table, nothing else', varia:['', 'dice shaken in a leather cup and thrown on the table', 'dice rolled and a short groan', 'dice clattering and a cheer for the winner', 'two dice bouncing off a tankard', 'dice scooped up and rolled again quickly']},
+  {id:'voci', nome:'Voci al tavolo', med:'boccale', modo:'gesto', vol:.3, n:8, interno:true, parole:/tavern|locand|osteria/,
+   prompt:'Two or three men talking in low voices at a medieval tavern table, close by, no clear words, a few seconds, no music', varia:['', 'a man telling a story and another answering', 'a friendly murmur and a short laugh',
+     'an old man muttering and someone agreeing', 'two men whispering', 'a man raising his voice in a story, then lowering it', 'a man and a woman chatting', 'a brief friendly argument ending in a chuckle']},
   /* quando nelle finestre passa lo stormo (l'effetto di Illusionist) */
   {id:'stormo', nome:'Stormo', med:'stormo', modo:'effetto', vol:.55, n:3,
    prompt:'A flock of small birds flying past overhead, many wings flapping and chirping, passing by and fading away', varia:['', 'starlings, a large murmuration', 'pigeons taking off together']},
@@ -455,8 +458,12 @@ class LettoreBard {
     /* 5/12 · i gesti chiedono una registrazione precisa (il boccale posato, non il brindisi): la variante è la riga di
        «varia» (da 0); il file «…-v<k>__» ha k = riga + 1 (vedi bardPromptVita) */
     const nv = (v.varia || []).length || 1;
-    const ok = variante == null ? [] : urls.map((u, j) => { const m = /-v(\d+)__/.exec(decodeURIComponent(u)); return m && (+m[1] - 1) % nv === variante ? j : -1; }).filter(j => j >= 0);
-    const i = ok.length ? ok[Math.floor(Math.random() * ok.length)] : this._aCaso('v:' + id, urls.length);
+    const righe = variante == null ? null : [].concat(variante);   /* una riga o più (il boccale posato ha quattro modi) */
+    const ok = !righe ? [] : urls.map((u, j) => { const m = /-v(\d+)__/.exec(decodeURIComponent(u)); return m && righe.includes((+m[1] - 1) % nv) ? j : -1; }).filter(j => j >= 0);
+    /* fra quelle buone, mai la stessa di fila */
+    const prima = (this.ultimaVita || {})[id], buone = ok.length > 1 ? ok.filter(j => j !== prima) : ok;
+    const i = buone.length ? buone[Math.floor(Math.random() * buone.length)] : this._aCaso('v:' + id, urls.length);
+    (this.ultimaVita = this.ultimaVita || {})[id] = i;
     this._colpo('v:' + id + ':' + i, urls[i], volume != null ? volume : v.vol, 'vita', 0, null, (Math.random() * 2 - 1) * .6, .94 + Math.random() * .12);
     return true;
   }
