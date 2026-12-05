@@ -9,7 +9,7 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp
 const leggi = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch(e) { return d; } };
 const scrivi = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) {} };
 const euro = n => (n < .1 ? n.toFixed(3) : n.toFixed(2)).replace('.', ',') + ' $';
-const VERSIONE = '7.07';
+const VERSIONE = '7.08';
 /* 8/11 · l'app si aggiorna da sola (Maurizio: «vedo ancora il quadrato con la doppia finestra»: sul telefono restava la
    versione vecchia anche dopo averla chiusa). Quando torna in primo piano, e ogni 10 minuti, chiede al server quale
    app.js c'è adesso; se è un'altra, ricarica (mai mentre un lavoro AI è in corso) */
@@ -1008,7 +1008,7 @@ function mostraPaesaggio(p){
   /* 4/12: si passa alla taverna deserta: le sue luci partono come quelle vere della stanza (non il contrario) */
   const lv = prima !== p.id && haInterruttori(p) ? LuciVere.gruppi() : null;
   cambia(Object.assign(scenaDi(p), {acceso:true}, lv ? {luci: lv} : {}));
-  if (prima !== p.id) ambienteSegue();
+  if (prima !== p.id){ ambienteSegue(); musicaSegue(p); }
   avviso('In onda: ' + p.nome);
   if (scheda === 'paesaggi') disegnaPaesaggi();
 }
@@ -2492,6 +2492,27 @@ function apriSceltaSottofondo(){
   foglioAperto = 'sottofondo';
 }
 /* 3/12 · cambiare paesaggio a mano rimette l'ambiente a seguire l'immagine (suoni del paesaggio, del tempo e il suo sottofondo) */
+/* 5/12 · la musica segue il paesaggio (Maurizio: «mi è capitato di mettere taverna deserta e partiva anche la musica da
+   battaglia»): cambiando paesaggio, se la musica suona passa a quella che va col posto e con l'ora; se era spenta resta
+   spenta. Scelta a mano in Bard vale fino al prossimo cambio di paesaggio. Battaglia e festa mai da sole. */
+function musicaDelPaesaggio(p){
+  const w = ((p.parole || []).join(' ') + ' ' + (p.nome || '')).toLowerCase(), o = !scena.ora || scena.ora === 'vera' ? oraVera() : scena.ora;
+  const notte = o === 'notte';
+  if (/deserta/.test(w)) return 'd-notte';
+  if (/taverna|locanda|osteria/.test(w)) return notte || o === 'alba' ? 'd-notte' : 'd-allegra';
+  if (/abbazia|chiesa|monaster|cattedral|tempio|santuari/.test(w)) return 'd-sacro';
+  if (/grotta|cripta|caverna|miniera|sotterrane|tomba|catacomb|palude|rovin/.test(w)) return 'd-mistero';
+  if (/citt|mercato|borgo|villaggio|porto/.test(w)) return notte ? 'd-notte' : 'd-malinconia';
+  return notte ? 'd-notte' : 'd-viaggio';
+}
+function musicaSegue(p){
+  if (inSerata() || comandaDM()) return;
+  const m = bardStato.musica;
+  if (!m || !m.acceso || bardStato.audio === false) return;
+  const brani = bardDi('musica').map(voceBard), id = musicaDelPaesaggio(p), i = brani.findIndex(b => b.id === id);
+  if (i < 0 || (bardOra && bardOra.id === id)) return;
+  if (mandaBard({musica: Object.assign({}, m, {acceso: true, casuale: false, i, brani})})) bardOra = {i, id};
+}
 function ambienteSegue(){
   if (inSerata() || comandaDM()) return;
   const t = bardStato.tempo || {};
