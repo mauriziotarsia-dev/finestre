@@ -4,6 +4,7 @@
 const PUNTO = (cx, cy) => `<circle cx="${cx}" cy="${cy}" r="1.05" fill="currentColor" stroke="none"/>`;
 const TRATTI = {
   /* da DMaster */
+  microfono: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/>',
   manopole: '<path d="M4 7h10M18 7h2M4 12h4M12 12h8M4 17h12"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="17" r="2"/>',
   matita: '<path d="M14.5 5.5l4 4L9 19H5v-4z"/><path d="M12.5 7.5l4 4"/>',
   piu: '<path d="M12 5v14M5 12h14"/>',
