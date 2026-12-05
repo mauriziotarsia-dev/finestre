@@ -9,7 +9,7 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp
 const leggi = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch(e) { return d; } };
 const scrivi = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) {} };
 const euro = n => (n < .1 ? n.toFixed(3) : n.toFixed(2)).replace('.', ',') + ' $';
-const VERSIONE = '7.09';
+const VERSIONE = '7.10';
 /* 8/11 · l'app si aggiorna da sola (Maurizio: «vedo ancora il quadrato con la doppia finestra»: sul telefono restava la
    versione vecchia anche dopo averla chiusa). Quando torna in primo piano, e ogni 10 minuti, chiede al server quale
    app.js c'è adesso; se è un'altra, ricarica (mai mentre un lavoro AI è in corso) */
@@ -1008,7 +1008,7 @@ function mostraPaesaggio(p){
   /* 4/12: si passa alla taverna deserta: le sue luci partono come quelle vere della stanza (non il contrario) */
   const lv = prima !== p.id && haInterruttori(p) ? LuciVere.gruppi() : null;
   cambia(Object.assign(scenaDi(p), {acceso:true}, lv ? {luci: lv} : {}));
-  if (prima !== p.id){ ambienteSegue(); musicaSegue(p); }
+  if (prima !== p.id){ ambienteSegue(); musicaSegue(); }
   avviso('In onda: ' + p.nome);
   if (scheda === 'paesaggi') disegnaPaesaggi();
 }
@@ -2330,7 +2330,8 @@ async function caricaBard(){
 }
 let invioBard = null;
 /* 3/12 · i tasti in due righe (Maurizio: «Muti/Suoni non si capisce»): che cosa comandano e com'è adesso */
-const musicaAccesa = () => bardStato.audio !== false && !!(bardStato.musica && bardStato.musica.acceso);
+const musicaAuto = () => bardStato.musicaAuto !== false && !!bardMusicaAuto(scena, !scena.ora || scena.ora === 'vera' ? oraVera() : scena.ora);   /* 5/12 */
+const musicaAccesa = () => bardStato.audio !== false && (bardStato.musicaAuto !== false ? musicaAuto() : !!(bardStato.musica && bardStato.musica.acceso));
 const ambienteAcceso = () => bardStato.audio !== false && bardStato.ambiente !== false;
 const tastoDue = (el, ic, nome, stato, on) => { if (!el) return; const h = `<span class="riga1">${icona(ic, 18)}${nome}</span><small>${stato}</small>`; if (el.dataset.h !== h){ el.dataset.h = h; el.innerHTML = h; } el.classList.toggle('oro', !!on); };
 function tastiAudio(){
@@ -2346,6 +2347,7 @@ function mandaBard(parte, piano = false){
   bardStato.registrazioni = Object.fromEntries(bardDi('tempo').map(x => [x.id, x.url]));
   if (bardLibStato === 'ok') bardStato.suoniVita = Object.fromEntries(bardDi('vita').map(x => [x.id, x.varianti]));
   if (bardLibStato === 'ok') bardStato.sottofondiAuto = Object.fromEntries(bardDi('sottofondo').map(x => [x.id, voceBard(x)]));   /* 3/12: il sottofondo che sceglie il paesaggio */
+  if (bardLibStato === 'ok') bardStato.musicheAuto = Object.fromEntries(bardDi('musica').map(x => [x.id, voceBard(x)]));   /* 5/12: la musica del paesaggio */
   bardStato.rev = Date.now();
   scrivi('bard-stato', bardStato);
   lettore.applica(bardStato); lettore.imposta({qui: suonoQui()});
@@ -2436,7 +2438,7 @@ function applicaScena(a){
   /* i suoni: l'ambiente segue l'immagine; il sottofondo della scena, se ne ha uno, vale al posto di quello del paesaggio */
   const brani = bardDi('musica').map(voceBard), sott = a.sottofondo && bardDi('sottofondo').find(x => x.id === a.sottofondo);
   const i = a.musica ? brani.findIndex(b => b.id === a.musica.id) : -1;
-  const ok = mandaBard({audio: true, ambiente: true, sottofondoAuto: !sott, sottofondo: voceBard(sott) || null,
+  const ok = mandaBard({audio: true, ambiente: true, sottofondoAuto: !sott, sottofondo: voceBard(sott) || null, musicaAuto: false,
     vita: Object.assign({volume: .55}, bardStato.vita, {acceso: a.vita !== false}),
     tempo: Object.assign({volume: .6}, bardStato.tempo, {acceso: a.tempo !== false}),
     musica: i >= 0 ? {acceso: true, casuale: !!(a.musica && a.musica.casuale), i, brani} : Object.assign({}, bardStato.musica || {}, {acceso: false, brani})});
@@ -2492,25 +2494,11 @@ function apriSceltaSottofondo(){
   foglioAperto = 'sottofondo';
 }
 /* 3/12 · cambiare paesaggio a mano rimette l'ambiente a seguire l'immagine (suoni del paesaggio, del tempo e il suo sottofondo) */
-/* 5/12 · la musica segue il paesaggio (Maurizio: «mi è capitato di mettere taverna deserta e partiva anche la musica da
-   battaglia»): cambiando paesaggio, se la musica suona passa a quella che va col posto e con l'ora; se era spenta resta
-   spenta. Scelta a mano in Bard vale fino al prossimo cambio di paesaggio. Battaglia e festa mai da sole. */
-function musicaDelPaesaggio(p){
-  const w = ((p.parole || []).join(' ') + ' ' + (p.nome || '')).toLowerCase(), o = !scena.ora || scena.ora === 'vera' ? oraVera() : scena.ora;
-  const notte = o === 'notte';
-  if (/deserta/.test(w)) return 'd-notte';
-  if (/taverna|locanda|osteria/.test(w)) return notte || o === 'alba' ? 'd-notte' : 'd-allegra';
-  /* 5/12 (Maurizio: «Un paesaggio da lontano non ha musica di default. Anche se è una città»): fuori, niente musica */
-  return null;
-}
-function musicaSegue(p){
+/* 5/12 · la musica e il paesaggio (Maurizio: cambiando paesaggio «si ferma»; nella taverna animata, di giorno e al
+   tramonto, una musica allegra di taverna non troppo forte): torna la musica del paesaggio (js/bard.js, bardMusicaAuto) */
+function musicaSegue(){
   if (inSerata() || comandaDM()) return;
-  const m = bardStato.musica;
-  if (!m || !m.acceso || bardStato.audio === false) return;
-  const brani = bardDi('musica').map(voceBard), id = musicaDelPaesaggio(p), i = brani.findIndex(b => b.id === id);
-  if (!id){ mandaBard({musica: Object.assign({}, m, {acceso: false})}); return; }   /* un paesaggio: la musica si ferma */
-  if (i < 0 || (bardOra && bardOra.id === id)) return;
-  if (mandaBard({musica: Object.assign({}, m, {acceso: true, casuale: false, i, brani})})) bardOra = {i, id};
+  mandaBard({musicaAuto: true, musica: Object.assign({}, bardStato.musica || {}, {acceso: false})});
 }
 function ambienteSegue(){
   if (inSerata() || comandaDM()) return;
@@ -3078,11 +3066,11 @@ const AZIONI = {
   apriLavori: () => LavoriAI.apri(), apriRichiesta: () => richiestaInRete(true), lavoroPassi: v => LavoriAI.passi(v),
   bardSott: v => { const x = v && bardDi('sottofondo').find(y => y.id === v); if (mandaBard({sottofondoAuto: false, sottofondo: voceBard(x) || null})){ apriSceltaSottofondo(); aggiornaBard(); avviso(x ? 'Sottofondo: ' + x.titolo : 'Nessun sottofondo'); } },
   bardPlay: () => AZIONI.musicaOnOff(),
-  bardBrano: v => { const m = Object.assign({casuale: false}, bardStato.musica || {}, {acceso: true, i: +v, brani: bardDi('musica').map(voceBard)}); if (mandaBard(Object.assign({musica: m, audio: true}, bardStato.audio === false ? {ambiente: false} : {}))){ bardOra = {i: +v, id: m.brani[+v].id}; disegnaBard(); } },
+  bardBrano: v => { const m = Object.assign({casuale: false}, bardStato.musica || {}, {acceso: true, i: +v, brani: bardDi('musica').map(voceBard)}); if (mandaBard(Object.assign({musica: m, musicaAuto: false, audio: true}, bardStato.audio === false ? {ambiente: false} : {}))){ bardOra = {i: +v, id: m.brani[+v].id}; disegnaBard(); } },
   bardAvanti: () => { const brani = bardDi('musica').map(voceBard), n = brani.length; if (!n) return; const m = Object.assign({casuale: false}, bardStato.musica || {});
     const ora = bardOra ? brani.findIndex(b => b.id === bardOra.id) : (m.i || 0);
     const i = m.casuale && n > 1 ? (ora + 1 + Math.floor(Math.random() * (n - 1))) % n : (ora + 1) % n;
-    if (mandaBard({musica: Object.assign(m, {acceso: true, i, brani})})){ bardOra = {i, id: brani[i].id}; disegnaBard(); } },
+    if (mandaBard({musicaAuto: false, musica: Object.assign(m, {acceso: true, i, brani})})){ bardOra = {i, id: brani[i].id}; disegnaBard(); } },
   bardCaso: () => { const m = Object.assign({acceso: false, i: 0}, bardStato.musica || {}); m.casuale = !m.casuale; m.brani = bardDi('musica').map(voceBard); if (mandaBard({musica: m})) disegnaBard(); },
   bardEffetto: (v, b) => { if (inSerata()){ avviso('Serata in corso: i suoni li comanda DMaster', true); return; } const x = bardDi('effetto').find(y => y.id === v); if (!x) return;
     if (suonoQui()) lettore.effetto(x); else if (!canale.manda('bardEffetto', {id: x.id, url: x.url, varianti: x.varianti})) avviso('Il TV non è collegato', true);
@@ -3142,9 +3130,9 @@ const AZIONI = {
      tace tutto (le scelte restano); acceso = suoni del paesaggio e del tempo accesi, e la musica se c'è una lista */
   /* 3/12 · Musica e Suoni, ognuno per conto suo. Se prima era tutto spento («audio» falso), riaccendendo uno l'altro resta spento */
   musicaOnOff: () => { const m = Object.assign({i: 0, casuale: false}, bardStato.musica || {}), brani = bardDi('musica').map(voceBard);
-    if (musicaAccesa()){ if (mandaBard({musica: Object.assign(m, {acceso: false})})) avviso('Musica spenta'); }
+    if (musicaAccesa()){ if (mandaBard({musicaAuto: false, musica: Object.assign(m, {acceso: false})})) avviso('Musica spenta'); }
     else { if (!brani.length && !(m.brani || []).length) return avviso('Non ci sono musiche: preparale in Impostazioni → Suoni della stanza', true);
-      if (mandaBard(Object.assign({audio: true, musica: Object.assign(m, {acceso: true, brani: brani.length ? brani : m.brani})}, bardStato.audio === false ? {ambiente: false} : {}))) avviso('Musica accesa'); }
+      if (mandaBard(Object.assign({audio: true, musicaAuto: false, musica: Object.assign(m, {acceso: true, brani: brani.length ? brani : m.brani})}, bardStato.audio === false ? {ambiente: false} : {}))) avviso('Musica accesa'); }
     tastiAudio(); aggiornaBard(); },
   suoniOnOff: () => {
     if (ambienteAcceso()){ if (mandaBard({ambiente: false})) avviso('Suoni spenti'); }

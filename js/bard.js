@@ -12,7 +12,8 @@
       musica:{brani:[{id,url,titolo}], i, casuale, acceso}|null, volMusica, volEffetti}
    ═══════════════════════════════════════════════════════════════════════════ */
 const BARD_PRED = {rev:0, dove:'stanza', audio:true, tempo:{acceso:true, volume:.6}, registrazioni:{}, sottofondo:null, volSottofondo:.6,
-  musica:null, volMusica:.5, volEffetti:.8, vita:{acceso:true, volume:.55}, suoniVita:{}, sottofondoAuto:true, sottofondiAuto:{}, ambiente:true};
+  musica:null, volMusica:.5, volEffetti:.8, vita:{acceso:true, volume:.55}, suoniVita:{}, sottofondoAuto:true, sottofondiAuto:{}, ambiente:true,
+  musicaAuto:true, musicheAuto:{}};
 /* 3/12 · due interruttori nell'app (Maurizio: «accendere e spegnere sia BGM che SFX»): musica.acceso e ambiente (suoni del
    paesaggio, del tempo e sottofondo insieme). «audio» spegne tutto, anche gli effetti */
 /* ⚠ 3/12 · IL SOTTOFONDO LO SCEGLIE IL PAESAGGIO (Maurizio, revisione dell'app: «B», le Scene). Con sottofondoAuto (di solito)
@@ -39,6 +40,19 @@ function bardSottofondoAuto(sc, ora, suoniVita){
   if (/\baccampamento\b/.test(p)) return 'd-accampamento';
   return null;
 }
+/* ⚠ 5/12 · LA MUSICA DEL PAESAGGIO (Maurizio: «Un paesaggio da lontano non ha musica di default. Anche se è una città»;
+   «Per la taverna animata, di giorno e tramonto metterei una musica non troppo forte di sottofondo, medievale fantasy tipica
+   di una taverna, allegra»; cambiando paesaggio la musica «si ferma»). Con musicaAuto (dopo ogni cambio di paesaggio) la
+   musica la decide il posto e l'ora: solo la taverna con le persone, di giorno e al tramonto, la «Taverna allegra», più
+   bassa (BARD_MUSICA_AUTO_VOL); di notte e all'alba si ferma da sola. Scelta o spenta a mano in Bard (musicaAuto:false) vale
+   quella, fino al prossimo cambio di paesaggio. musicheAuto: {id: voce} delle musiche della stanza, le mette il telefono */
+function bardMusicaAuto(sc, ora){
+  if (!sc || sc.acceso === false || sc.yt) return null;
+  const p = bardParole(sc);
+  if (/\binterno\b/.test(p) && /\b(taverna|locanda|osteria)\b/.test(p) && !/\bdeserta\b/.test(p) && (ora === 'giorno' || ora === 'tramonto')) return 'd-allegra';
+  return null;
+}
+const BARD_MUSICA_AUTO_VOL = .55;
 const bardSottofondoAdesso = (s, sc, ora) => s.sottofondoAuto === false ? s.sottofondo : ((s.sottofondiAuto || {})[bardSottofondoAuto(sc, ora, s.suoniVita)] || null);
 
 /* ═══ 13/11 · I SUONI DEL PAESAGGIO (Maurizio: «abbiamo sviluppato pesantemente Illusionist, mentre Bard è primordiale»)
@@ -325,7 +339,7 @@ class LettoreBard {
     this._rampa(this.canali.tempo, on && amb && s.tempo && s.tempo.acceso ? s.tempo.volume * (dentro ? .45 : 1) : 0);
     if (this.filtroTempo){ const t = this.ctx.currentTime; this.filtroTempo.frequency.cancelScheduledValues(t); this.filtroTempo.frequency.setTargetAtTime(dentro ? 700 : 20000, t, .6); }
     this._rampa(this.canali.sottofondo, on && amb ? s.volSottofondo : 0);
-    this._rampa(this.canali.musica, on ? s.volMusica : 0);
+    this._rampa(this.canali.musica, on ? s.volMusica * (s.musicaAuto ? BARD_MUSICA_AUTO_VOL : 1) : 0);
     this._rampa(this.canali.effetti, on ? s.volEffetti : 0, .2);
     this._rampa(this.canali.vita, on && amb && s.vita && s.vita.acceso ? (s.vita.volume == null ? .55 : s.vita.volume) : 0);
     /* spento (o non tocca a lui): i loop si fermano dopo la dissolvenza, così non consumano */
@@ -455,7 +469,12 @@ class LettoreBard {
 
   /* ── la musica: un brano alla volta, lo stream dal deposito ─────────────── */
   _musica(){
-    const m = this.stato.musica;
+    let m = this.stato.musica;
+    if (this.stato.musicaAuto){   /* 5/12: la musica del paesaggio (vedi bardMusicaAuto); si ricontrolla ogni minuto per l'ora che cambia */
+      const id = bardMusicaAuto(this.scena, this._oraScena()), v = id && (this.stato.musicheAuto || {})[id];
+      m = v ? {acceso: true, brani: [v], i: 0, casuale: false} : null;
+      if (!this._tMusAuto) this._tMusAuto = setInterval(() => { if (this.attivo && this.stato.musicaAuto) this._musica(); }, 60000);
+    }
     if (!m || !m.acceso || !m.brani || !m.brani.length){ if (this.el) this.el.pause(); this.branoOra = null; return; }
     const x = this._ctx(); if (!x) return;
     if (!this.el){
@@ -474,6 +493,7 @@ class LettoreBard {
     if (this.el.paused) this.el.play().catch(e => console.warn('[bard] la musica non parte:', e.message));
   }
   _avanti(){
+    if (this.stato.musicaAuto){ this.branoOra = null; this._musica(); return; }   /* la musica del paesaggio: ricomincia */
     const m = this.stato.musica; if (!m || !m.brani || !m.brani.length) return;
     const n = m.brani.length, ora = this.branoOra ? this.branoOra.i : -1;
     m.i = m.casuale && n > 1 ? (ora + 1 + Math.floor(Math.random() * (n - 1))) % n : (ora + 1) % n;
