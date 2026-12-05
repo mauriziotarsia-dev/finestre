@@ -9,7 +9,7 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp
 const leggi = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch(e) { return d; } };
 const scrivi = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) {} };
 const euro = n => (n < .1 ? n.toFixed(3) : n.toFixed(2)).replace('.', ',') + ' $';
-const VERSIONE = '7.14';
+const VERSIONE = '7.15';
 /* 8/11 · l'app si aggiorna da sola (Maurizio: «vedo ancora il quadrato con la doppia finestra»: sul telefono restava la
    versione vecchia anche dopo averla chiusa). Quando torna in primo piano, e ogni 10 minuti, chiede al server quale
    app.js c'è adesso; se è un'altra, ricarica (mai mentre un lavoro AI è in corso) */
@@ -2398,9 +2398,17 @@ const SCENE_PRONTE = [
   {id:'s-tempesta', nome:'Tempesta', pid:'mvsmam8v', parola:'castello', finestre:{ora:'notte', meteo:'temporale', intensita:.8}, musica:{id:'d-mistero'}},
   {id:'s-notte', nome:'Notte nella valle', pid:'mvsmam8v', parola:'valle', finestre:{ora:'notte', meteo:'nebbia', intensita:.5}, musica:{id:'d-notte'}},
   {id:'s-battaglia', nome:'Battaglia', med:'spade', musica:{id:'d-battaglia'}},
-  {id:'s-grotta', nome:'Nella grotta', med:'grotta', sottofondo:'d-grotta', musica:{id:'d-mistero'}, vita:false, tempo:false},
-  {id:'s-cripta', nome:'Cripta', med:'candela', sottofondo:'d-cripta', musica:{id:'d-mistero'}, vita:false, tempo:false},
+  {id:'s-grotta', nome:'Nella grotta', med:'grotta', sottofondo:'d-grotta', musica:{id:'d-esplorazione'}, vita:false, tempo:false},
+  {id:'s-cripta', nome:'Cripta', med:'candela', sottofondo:'d-cripta', musica:{id:'d-orrore'}, vita:false, tempo:false},
   {id:'s-castello', nome:'Festa al castello', med:'castello', sottofondo:'d-castello', musica:{id:'d-festa'}, vita:false, tempo:false},
+  /* 5/12 (Maurizio: «collega tutto»): le musiche nuove, ognuna con la sua scena di soli suoni (le finestre non cambiano) */
+  {id:'s-scontro', nome:'Scontro finale', med:'grido', musica:{id:'d-boss'}},
+  {id:'s-tensione', nome:'Tensione', med:'ringhio', musica:{id:'d-tensione'}},
+  {id:'s-vittoria', nome:'Vittoria', med:'scudo', musica:{id:'d-vittoria'}},
+  {id:'s-trono', nome:'Sala del trono', med:'castello', sottofondo:'d-castello', musica:{id:'d-corte'}, vita:false, tempo:false},
+  {id:'s-bosco', nome:'Bosco incantato', med:'albero', sottofondo:'d-bosco', musica:{id:'d-bosco'}, vita:false, tempo:false},
+  {id:'s-porto', nome:'Al porto', med:'onda', sottofondo:'d-porto', musica:{id:'d-porto'}, vita:false, tempo:false},
+  {id:'s-mercato', nome:'Al mercato', med:'mercato', sottofondo:'d-mercato', musica:{id:'d-mercato'}, vita:false, tempo:false},
 ];
 /* il paesaggio di una scena: il suo id; se in questa stanza non c'è, il primo con la sua parola (all'aperto o al chiuso come lui);
    le atmosfere di prima avevano solo la parola («taverna») */
