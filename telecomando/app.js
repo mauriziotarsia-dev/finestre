@@ -9,7 +9,7 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp
 const leggi = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch(e) { return d; } };
 const scrivi = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) {} };
 const euro = n => (n < .1 ? n.toFixed(3) : n.toFixed(2)).replace('.', ',') + ' $';
-const VERSIONE = '7.08';
+const VERSIONE = '7.09';
 /* 8/11 · l'app si aggiorna da sola (Maurizio: «vedo ancora il quadrato con la doppia finestra»: sul telefono restava la
    versione vecchia anche dopo averla chiusa). Quando torna in primo piano, e ogni 10 minuti, chiede al server quale
    app.js c'è adesso; se è un'altra, ricarica (mai mentre un lavoro AI è in corso) */
@@ -2500,16 +2500,15 @@ function musicaDelPaesaggio(p){
   const notte = o === 'notte';
   if (/deserta/.test(w)) return 'd-notte';
   if (/taverna|locanda|osteria/.test(w)) return notte || o === 'alba' ? 'd-notte' : 'd-allegra';
-  if (/abbazia|chiesa|monaster|cattedral|tempio|santuari/.test(w)) return 'd-sacro';
-  if (/grotta|cripta|caverna|miniera|sotterrane|tomba|catacomb|palude|rovin/.test(w)) return 'd-mistero';
-  if (/citt|mercato|borgo|villaggio|porto/.test(w)) return notte ? 'd-notte' : 'd-malinconia';
-  return notte ? 'd-notte' : 'd-viaggio';
+  /* 5/12 (Maurizio: «Un paesaggio da lontano non ha musica di default. Anche se è una città»): fuori, niente musica */
+  return null;
 }
 function musicaSegue(p){
   if (inSerata() || comandaDM()) return;
   const m = bardStato.musica;
   if (!m || !m.acceso || bardStato.audio === false) return;
   const brani = bardDi('musica').map(voceBard), id = musicaDelPaesaggio(p), i = brani.findIndex(b => b.id === id);
+  if (!id){ mandaBard({musica: Object.assign({}, m, {acceso: false})}); return; }   /* un paesaggio: la musica si ferma */
   if (i < 0 || (bardOra && bardOra.id === id)) return;
   if (mandaBard({musica: Object.assign({}, m, {acceso: true, casuale: false, i, brani})})) bardOra = {i, id};
 }
