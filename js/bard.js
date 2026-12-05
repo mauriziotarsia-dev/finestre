@@ -449,10 +449,14 @@ class LettoreBard {
     }
   }
   /** un verso del paesaggio, adesso (anche per lo stormo che passa nelle finestre) */
-  colpoVita(id, volume){
+  colpoVita(id, volume, variante){
     const v = BARD_VITA_ID[id], urls = this._lista((this.stato.suoniVita || {})[id]);
     if (!this.attivo || this.stato.ambiente === false || !v || !urls.length || !(this.stato.vita && this.stato.vita.acceso)) return false;
-    const i = this._aCaso('v:' + id, urls.length);
+    /* 5/12 · i gesti chiedono una registrazione precisa (il boccale posato, non il brindisi): la variante è la riga di
+       «varia» (da 0); il file «…-v<k>__» ha k = riga + 1 (vedi bardPromptVita) */
+    const nv = (v.varia || []).length || 1;
+    const ok = variante == null ? [] : urls.map((u, j) => { const m = /-v(\d+)__/.exec(decodeURIComponent(u)); return m && (+m[1] - 1) % nv === variante ? j : -1; }).filter(j => j >= 0);
+    const i = ok.length ? ok[Math.floor(Math.random() * ok.length)] : this._aCaso('v:' + id, urls.length);
     this._colpo('v:' + id + ':' + i, urls[i], volume != null ? volume : v.vol, 'vita', 0, null, (Math.random() * 2 - 1) * .6, .94 + Math.random() * .12);
     return true;
   }

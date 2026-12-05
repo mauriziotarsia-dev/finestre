@@ -28,10 +28,10 @@
 <script src="../js/accesso.js?v=8"></script>
 <script src="../js/qrcode.js?v=1"></script>
 <script src="../js/vita.js?v=5"></script>
-<script src="../js/vista.js?v=6.25"></script>
+<script src="../js/vista.js?v=6.26"></script>
 <script src="../js/inseguitore.js?v=5"></script>
 <script src="../js/uccelli.js?v=10"></script>
-<script src="../js/bard.js?v=17"></script>
+<script src="../js/bard.js?v=18"></script>
 <script src="../js/libreria.js?v=2.16"></script>
 <script>
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -534,6 +534,33 @@ if (bard){
   bard.imposta({qui: bard.stato.dove === 'stanza'});
   setInterval(() => bard.imposta({muto: Date.now() < serataFino}), 2000);
 }
+/* 5/12 · I SUONI DEI GESTI (Maurizio: «quando ci sono gli avventori che ridono si sentono risate, quando parlano si sentirà
+   un po' che parlano in più, quelli che lanciano i dadi fanno quel rumore quando li lanciano»). Il motore dice quale tratto
+   dell'animazione comincia (js/vista.js, suGesto); il profilo dei suoni del paesaggio («…_suoni.json», campo «gesti») dice
+   per «vista:ora:tratto» a che secondo suona cosa: [secondo, suono, riga di «varia» o null, volume in più]. Suona chi ha
+   il Bard (la TV); le finestrelle, che non suonano, mandano il gesto alla TV sul canale (evento «gesto») */
+const gestiTimer = {}, gestiVisti = [];
+function suonaGesto(d){
+  if (!bard || !bard.attivo || !d || !d.vista) return;
+  const lato = d.vista; for (const x of gestiTimer[lato] || []) clearTimeout(x); gestiTimer[lato] = [];
+  const prof = bardProfilo(scena), cue = prof && prof.gesti && prof.gesti[lato + ':' + d.ora + ':' + d.nome];
+  if (!Array.isArray(cue)) return;
+  const qui = lato === (tv ? 'est' : 'nord') ? 1 : .8;     /* quel che succede nell'altra stanza si sente un po' meno */
+  for (const [t, id, varia, k] of cue){
+    const dt = t - (d.dentro || 0); if (dt < -.15) continue;
+    gestiTimer[lato].push(setTimeout(() => { const v = BARD_VITA_ID[id]; if (v) bard.colpoVita(id, v.vol * (k == null ? 1 : k) * qui, varia == null ? undefined : varia); }, Math.max(0, dt) * 1000));
+  }
+}
+function gestoArrivato(d){
+  if (!d || !d.id || gestiVisti.includes(d.id)) return;      /* arriva da due canali */
+  gestiVisti.push(d.id); if (gestiVisti.length > 20) gestiVisti.shift();
+  suonaGesto(d);
+}
+if (vista && !anteprima && !spettatore) vista.suGesto = g => {
+  const m = /anim-(alba|giorno|tramonto|notte)/.exec(g.src || ''); if (!m || !g.nome) return;
+  const d = {vista: tv ? 'est' : 'nord', ora: m[1], nome: g.nome, dentro: Math.round(g.dentro * 100) / 100, id: mio + ':' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5)};
+  if (bard && bard.attivo) suonaGesto(d); else if (window.mandaGesto) window.mandaGesto(d);
+};
 /* le casse che vede questo apparecchio (Windows: le casse del TV dall'HDMI, una JBL abbinata in Bluetooth…).
    I nomi il browser li dà solo con il permesso del microfono: sul G10 Edge lo accetta da solo (installa-g10.ps1,
    &uscite=1); il microfono non si usa, si chiude subito. Il telefono sceglie (stato.uscitaTv), qui si applica. */
@@ -758,6 +785,7 @@ if (anteprima){
       if (evento === 'dmaster'){ dmasterFino = dati.attivo ? Date.now() + 30000 : 0; serataFino = dati.attivo && dati.serata ? Date.now() + 30000 : 0; if (bard) bard.imposta({muto: Date.now() < serataFino}); return; }
       if (evento === 'bard'){ if (bard && (dati.rev || 0) >= (bard.stato.rev || 0)){ scrivi('bard-stato', dati); bard.applica(dati); bard.imposta({qui: dati.dove === 'stanza'}); applicaUscita(); salvaBardInRete(); } return; }
       if (evento === 'bardEffetto'){ if (bard) bard.effetto(dati); return; }
+      if (evento === 'gesto'){ gestoArrivato(dati); return; }
       const daDM = dati && dati.da === 'dmaster';
       if (comandaDM() && !daDM && (evento === 'scena' || evento === 'lampo' || evento === 'occhio')) return;
       if (evento === 'scena'){ const s = Object.assign({}, dati); delete s.da; applica(s); }
@@ -814,6 +842,7 @@ if (anteprima){
   });
   let vecchioChiuso = false;
   /* il brano che parte adesso: lo dice ai telefoni (e a DMaster) */
+  window.mandaGesto = d => { if (privato) privato.manda('gesto', d); if (canale) canale.manda('gesto', d); };
   window.annunciaBard = () => { const d = {musica: bardOra && bardOra.musica || null}; if (privato) privato.manda('bardOra', d); if (canale) canale.manda('bardOra', d); };
   if (casa){
     const g = gestore((e, d) => canale && canale.manda(e, d));

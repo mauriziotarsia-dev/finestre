@@ -2209,6 +2209,15 @@ class Vista {
   aggiornaTratti(f, a, b){
     const S = f.tratti, P = .2, PRE = .5, t = a.currentTime;
     if (f.tratto == null){ f.tratto = Math.max(0, S.findIndex(s => t < s.a - .05)); f.dopo = S.map(() => 0); f.soglia = S.map(s => s.ogni ? sogliaOgni(s) : 0); f.storia = []; }
+    /* 5/12 · i suoni dei gesti (Maurizio: «quando ridono si sentono risate… quelli che lanciano i dadi fanno quel rumore»):
+       il tratto si legge dal tempo del video in vista, così vale anche dopo un salto; a ogni tratto nuovo (o ripreso da
+       capo) si dice a chi ascolta quale gesto comincia e da quanto. Solo per il paesaggio in onda (fonti[0]) */
+    if (this.suGesto && f === this.fonti[0] && !a.paused){
+      let i = S.findIndex(s => t < s.a); if (i < 0) i = S.length - 1;
+      const da = S[i].da != null ? S[i].da : i ? S[i - 1].a : 0;
+      if (i !== f.gIdx || t < f.gT - .3){ f.gIdx = i; try { this.suGesto({nome: S[i].nome, dentro: Math.max(-1, t - da), src: f.url || ''}); } catch(e) {} }
+      f.gT = t;
+    }
     const fine = S[f.tratto].a;
     if (f.prossimo == null && t > fine - 2.5 && !a.paused){
       f.prossimo = scegliTratto(f); f.salto = f.prossimo !== f.tratto + 1;          /* dall'ultimo al primo è sempre un salto: il file finisce */
