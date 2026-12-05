@@ -9,7 +9,7 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp
 const leggi = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch(e) { return d; } };
 const scrivi = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) {} };
 const euro = n => (n < .1 ? n.toFixed(3) : n.toFixed(2)).replace('.', ',') + ' $';
-const VERSIONE = '7.13';
+const VERSIONE = '7.14';
 /* 8/11 · l'app si aggiorna da sola (Maurizio: «vedo ancora il quadrato con la doppia finestra»: sul telefono restava la
    versione vecchia anche dopo averla chiusa). Quando torna in primo piano, e ogni 10 minuti, chiede al server quale
    app.js c'è adesso; se è un'altra, ricarica (mai mentre un lavoro AI è in corso) */
@@ -2643,17 +2643,27 @@ const BARD_DOTAZIONE = {
     {id:'d-abbazia', nome:'Abbazia', med:'campana', prompt:'Inside a medieval stone abbey: distant monks chanting softly, long reverb, a bell far away'},
   ],
   musica: [
-    /* 5/12 (Maurizio: «anche le musiche sono state ampliate?»): più versioni per ogni brano; la taverna, che suona da sola di giorno
-       e al tramonto, ne ha cinque diverse. Si suonano a giro (js/bard.js, _musica) */
-    {id:'d-allegra', nome:'Taverna allegra', n:5, prompt:'Lively medieval tavern folk tune, lute, fiddle and hand drum, cheerful dance rhythm, instrumental',
-     varia:['', 'A jig led by a fiddle with a frame drum, a little faster', 'A stomping dance on bagpipe and hurdy-gurdy', 'A bouncy, playful melody on recorder and lute', 'A warm, merry tune on cittern and tambourine, mid tempo']},
-    {id:'d-viaggio', n:3, nome:'In viaggio', prompt:'Adventurous medieval fantasy travel music, lute, recorder and strings, steady walking tempo, hopeful, instrumental'},
-    {id:'d-mistero', n:3, nome:'Mistero', prompt:'Mysterious dark fantasy music, low strings, harp, subtle percussion, slow and tense, instrumental'},
-    {id:'d-battaglia', n:3, nome:'Battaglia', prompt:'Epic medieval battle music, war drums, horns and strings, fast and intense, instrumental'},
-    {id:'d-notte', n:3, nome:'Notte quieta', prompt:'Calm nocturnal medieval music, solo lute and soft wooden flute, gentle and slow, instrumental'},
-    {id:'d-festa', n:3, nome:'Festa al castello', prompt:'Festive medieval court music, recorders, lute, tambourine and bagpipe, joyful, instrumental'},
-    {id:'d-malinconia', n:3, nome:'Malinconia', prompt:'Melancholic medieval ballad, hurdy-gurdy and lute, slow and sad, instrumental'},
-    {id:'d-sacro', n:3, nome:'Sacro', prompt:'Sacred medieval music, slow organ drone, distant bells and soft strings, reverent and calm, instrumental'},
+    /* 5/12 (Maurizio: «non servono troppe musiche simili, solo per la taverna magari 3; per le altre 1 per tipo; aumentiamo le
+       differenti situazioni»): la taverna, che suona da sola di giorno e al tramonto, ha tre versioni suonate a giro (js/bard.js,
+       _musica); le altre una, e ci sono più situazioni (in fondo) */
+    {id:'d-allegra', nome:'Taverna allegra', n:3, prompt:'Lively medieval tavern folk tune, lute, fiddle and hand drum, cheerful dance rhythm, instrumental',
+     varia:['', 'A jig led by a fiddle with a frame drum, a little faster', 'A stomping dance on bagpipe and hurdy-gurdy']},
+    {id:'d-viaggio', nome:'In viaggio', prompt:'Adventurous medieval fantasy travel music, lute, recorder and strings, steady walking tempo, hopeful, instrumental'},
+    {id:'d-mistero', nome:'Mistero', prompt:'Mysterious dark fantasy music, low strings, harp, subtle percussion, slow and tense, instrumental'},
+    {id:'d-battaglia', nome:'Battaglia', prompt:'Epic medieval battle music, war drums, horns and strings, fast and intense, instrumental'},
+    {id:'d-notte', nome:'Notte quieta', prompt:'Calm nocturnal medieval music, solo lute and soft wooden flute, gentle and slow, instrumental'},
+    {id:'d-festa', nome:'Festa al castello', prompt:'Festive medieval court music, recorders, lute, tambourine and bagpipe, joyful, instrumental'},
+    {id:'d-malinconia', nome:'Malinconia', prompt:'Melancholic medieval ballad, hurdy-gurdy and lute, slow and sad, instrumental'},
+    {id:'d-sacro', nome:'Sacro', prompt:'Sacred medieval music, slow organ drone, distant bells and soft strings, reverent and calm, instrumental'},
+    {id:'d-esplorazione', nome:'Esplorazione', prompt:'Fantasy dungeon exploration music, low drones, sparse plucked harp, distant echoing percussion, curious and cautious, instrumental'},
+    {id:'d-tensione', nome:'Tensione', prompt:'Suspenseful fantasy music before danger, pulsing low strings, ticking percussion, rising tension without release, instrumental'},
+    {id:'d-boss', nome:'Scontro finale', prompt:'Epic dark fantasy boss battle music, choir-like pads, heavy drums, brass and fast strings, dramatic and relentless, instrumental'},
+    {id:'d-vittoria', nome:'Vittoria', prompt:'Triumphant medieval fantasy victory music, bright horns, drums and strings, heroic and uplifting, instrumental'},
+    {id:'d-corte', nome:'Corte reale', prompt:'Regal medieval court music for a throne room, harpsichord-like plucked strings, recorders and soft brass, stately and noble, instrumental'},
+    {id:'d-bosco', nome:'Bosco incantato', prompt:'Enchanted fairy forest music, celesta-like bells, harp and airy flutes, magical and gentle, instrumental'},
+    {id:'d-porto', nome:'Porto e mare', prompt:'Medieval sea shanty style tune, accordion-like reed organ, fiddle and stomping rhythm, salty and rousing, instrumental'},
+    {id:'d-orrore', nome:'Orrore', prompt:'Dark horror fantasy music for undead and haunted crypts, dissonant strings, low rumbling, eerie whispers of wind, unsettling, instrumental'},
+    {id:'d-mercato', nome:'Città e mercato', prompt:'Busy medieval town music, lively lute and shawm, tambourine, bustling and colorful, instrumental'},
   ],
   effetto: [
     {id:'d-porta', nome:'Porta', prompt:'Heavy wooden medieval door slamming shut with iron latch, short reverb'},
@@ -2676,7 +2686,7 @@ const BARD_DOTAZIONE = {
 /* prezzi dell'API di ElevenLabs (novembre 2026): un suono ≈ 0,12 $, la musica ≈ 0,30 $ al minuto */
 const BARD_PREZZO = {suono: .12, minutoMusica: .30}, BARD_MIN_DOTAZIONE = 3;
 const BARD_GRUPPI = [['vita', 'albero', 'Suoni del paesaggio', 'uccelli, grilli, fiume, campane… seguono quello che si vede'],
-  ['sottofondo', 'onda', 'Sottofondi', 'taverna, bosco, castello, mercato, grotta…'], ['musica', 'liuto', 'Musiche', 'otto brani medievali in più versioni (la taverna cinque), 3 minuti l\'uno'],
+  ['sottofondo', 'onda', 'Sottofondi', 'taverna, bosco, castello, mercato, grotta…'], ['musica', 'liuto', 'Musiche', 'diciassette situazioni (la taverna in tre versioni), 3 minuti l\'uno'],
   ['effetto', 'fulmine', 'Effetti', 'porta, passi, spade, magia, scrigno…']];
 const dotazioneDi = g => g === 'vita' ? BARD_VITA : BARD_DOTAZIONE[g];
 /* quante registrazioni per suono: quelle del paesaggio le dice il catalogo, i sottofondi 2, gli effetti 3, la musica 1 */
