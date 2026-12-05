@@ -9,7 +9,7 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp
 const leggi = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch(e) { return d; } };
 const scrivi = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) {} };
 const euro = n => (n < .1 ? n.toFixed(3) : n.toFixed(2)).replace('.', ',') + ' $';
-const VERSIONE = '7.11';
+const VERSIONE = '7.12';
 /* 8/11 · l'app si aggiorna da sola (Maurizio: «vedo ancora il quadrato con la doppia finestra»: sul telefono restava la
    versione vecchia anche dopo averla chiusa). Quando torna in primo piano, e ogni 10 minuti, chiede al server quale
    app.js c'è adesso; se è un'altra, ricarica (mai mentre un lavoro AI è in corso) */
@@ -673,7 +673,8 @@ function disegnaFinestre(){
       </div>
       <div class="sezione">${titolo('orologio', 'Ora')}<div class="pads c5" id="sceltaOra">${ORE.map(([v, , t]) => pad('ora', v, v, t, false, 40)).join('')}</div></div>
       <div class="sezione" id="sezLuci" hidden>${titolo('fiamma', 'Luci della taverna')}<div class="pads c4" id="sceltaLuci">${LUCI_TAVERNA.map(([v, med, t]) => pad('luceTaverna', v, med, t, false, 38)).join('')}</div></div>
-      <div class="sezione">${titolo('nuvola', 'Tempo')}<div class="pads c6" id="sceltaMeteo">${METEO.map(([v, , t]) => pad('meteo', v, MED_METEO[v], t, false, 38)).join('')}</div>
+      <div class="sezione">${titolo('nuvola', 'Tempo')}<div class="pads c7" id="sceltaMeteo">${pad('meteo', 'vero', 'vera', 'Come fuori', false, 38)}${METEO.map(([v, , t]) => pad('meteo', v, MED_METEO[v], t, false, 38)).join('')}</div>
+        <p class="nota" id="notaFuori" hidden style="margin:8px 2px 0"></p>
         <div class="pannello" id="pannelloTempo" style="margin-top:10px">
           <div id="rigaIntensita">${cursore('intensita', 'goccia', 'Intensità', 0, 100, Math.round(intensitaVista() * 100), Math.round(intensitaVista() * 100) + '%')}</div>
         </div></div>
@@ -688,7 +689,7 @@ function disegnaFinestre(){
     anteprimaTvFrame.onload = () => { anteprimaTvPronta = true; anteprimaTvFrame.contentWindow.postMessage({tipo:'scena', scena: scenaAnteprima(scena)}, '*'); if (ultimoTv) anteprimaTvFrame.contentWindow.postMessage({tipo:'tv', tv: ultimoTv}, '*'); };
     legaCursore('intensita', (v, o) => { o.textContent = v + '%';
       /* mentre la nebbia sale il cursore la segue: se lo muovi tu, comandi tu (la nebbia che sale si ferma e torna giù) */
-      cambia(salita() > 0 && scena.meteo === 'nebbia' ? {intensita: v / 100, nebbiaSale: false, nebbiaSaleDa: Date.now(), nebbiaSaleK0: 0} : {intensita: v / 100}, false); });
+      cambia(salita() > 0 && scena.meteo === 'nebbia' ? {intensita: v / 100, nebbiaSale: false, nebbiaSaleDa: Date.now(), nebbiaSaleK0: 0, meteoVero: false} : {intensita: v / 100, meteoVero: false}, false); });
 
     impaginaAnteprima();
   }
@@ -731,7 +732,9 @@ const luceAdesso = () => Math.round(eNotte() ? (scena.luceNotte ?? 50) : (scena.
 function aggiornaFinestre(){
   const s = $('#s-finestre'); if (!s.dataset.fatto) return;
   s.querySelectorAll('[data-fai="ora"]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === scena.ora)));
-  s.querySelectorAll('[data-fai="meteo"]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === scena.meteo)));
+  s.querySelectorAll('[data-fai="meteo"]').forEach(b => b.setAttribute('aria-pressed', String(scena.meteoVero ? b.dataset.v === 'vero' : b.dataset.v === scena.meteo)));
+  { const nf = $('#notaFuori'), m = scena.meteoVero ? meteoFuori(scena.meteoDove) : null;
+    if (nf){ nf.hidden = !scena.meteoVero; nf.textContent = !scena.meteoVero ? '' : m ? `Fuori adesso (${(scena.meteoDove || METEO_DOVE_PRED).nome}): ${NOME_TEMPO[m.meteo]}, ${Math.round(m.gradi)}°, vento ${m.kmh} km/h · aggiornato alle ${new Date(m.quando).toTimeString().slice(0, 5)}` : 'Chiedo il tempo di fuori…'; } }
   { const pI = libreria.find(x => x.id === scena.paesaggio), sl = $('#sezLuci'), lu = scena.luci || {};
     if (sl) sl.hidden = !haInterruttori(pI);
     s.querySelectorAll('[data-fai="luceTaverna"]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === 'scuri' ? !!scena.scuri : lu[b.dataset.v] !== 0))); }
@@ -750,7 +753,7 @@ function aggiornaFinestre(){
   tastiAudio();
   const p = libreria.find(x => x.id === scena.paesaggio);
   $('#nomeInOnda').textContent = p ? p.nome : scena.yt ? 'Video di YouTube' : scena.immagini ? (libreriaStato === 'ok' && scena.paesaggio ? 'Paesaggio eliminato: scegline un altro' : 'Paesaggio') : 'Nessun paesaggio';
-  $('#sottoInOnda').textContent = [NOME_ORA[scena.ora], (METEO.find(m => m[0] === scena.meteo) || [,,''])[2].toLowerCase()].filter(Boolean).join(' · ');
+  $('#sottoInOnda').textContent = [NOME_ORA[scena.ora], (METEO.find(m => m[0] === scena.meteo) || [,,''])[2].toLowerCase() + (scena.meteoVero ? ' (fuori)' : '')].filter(Boolean).join(' · ');
 }
 
 /* ═══════════ PAESAGGI: libreria, foto dal web, YouTube ══════════════════ */
@@ -2282,6 +2285,9 @@ const inSerata = () => Date.now() < serataFino;
 const suonoQui = () => bardStato.dove === ID_TELEFONO;
 const lettore = new LettoreBard({tuoniDaSoli: true, quandoCambia: d => { if (d.musica && suonoQui()){ bardOra = d.musica; if (scheda === 'bard') aggiornaBard(); } }});
 lettore.applica(bardStato); lettore.suScena(scena); lettore.imposta({qui: suonoQui()});
+/* 5/12 · «Come fuori» nel Tempo (js/meteo.js): anche qui, per i suoni del telefono, le anteprime e le scritte */
+meteoFuoriArrivato = () => { if (conMeteoFuori(scena)){ scrivi('finestre-scena', scena); lettore.suScena(scena); postaAnteprima({tipo:'scena', scena}); } if (scheda === 'finestre') aggiornaFinestre(); };
+setInterval(meteoFuoriArrivato, 60000);
 document.addEventListener('pointerdown', () => { if (suonoQui()) lettore.sblocca(); }, {passive: true});
 setInterval(() => { lettore.imposta({muto: inSerata()}); if (scheda === 'bard') aggiornaBard(); }, 3000);
 /* 13/11: la libreria di Bard si legge subito (non solo aprendo Bard), così il TV riceve i suoni del paesaggio */
@@ -2413,7 +2419,7 @@ const nomeBrano = id => { const d = BARD_DOTAZIONE.musica.find(x => x.id === id)
 /* la riga sotto il nome: «notte · Taverna allegra» (o «solo suoni») */
 function sottoScena(a){
   const p = paesaggioDiScena(a), f = a.finestre || {};
-  const parti = p ? [NOME_ORA[f.ora] || 'come fuori', f.meteo && f.meteo !== 'sereno' ? ((METEO.find(m => m[0] === f.meteo) || [,,''])[2]).toLowerCase() : ''] : ['solo suoni'];
+  const parti = p ? [NOME_ORA[f.ora] || 'come fuori', f.meteo === 'vero' ? 'tempo come fuori' : f.meteo && f.meteo !== 'sereno' ? ((METEO.find(m => m[0] === f.meteo) || [,,''])[2]).toLowerCase() : ''] : ['solo suoni'];
   if (a.musica && a.musica.id) parti.push(nomeBrano(a.musica.id).toLowerCase());
   return parti.filter(Boolean).join(' · ');
 }
@@ -2421,7 +2427,7 @@ function sottoScena(a){
 function scenaInOnda(a){
   const p = paesaggioDiScena(a), f = a.finestre || {};
   if (!p) return false;
-  return scena.paesaggio === p.id && (scena.ora || 'vera') === (f.ora || 'vera') && (scena.meteo || 'sereno') === (f.meteo || 'sereno');
+  return scena.paesaggio === p.id && (scena.ora || 'vera') === (f.ora || 'vera') && (f.meteo === 'vero' ? !!scena.meteoVero : !scena.meteoVero && (scena.meteo || 'sereno') === (f.meteo || 'sereno'));
 }
 function cartaScena(a){
   const p = paesaggioDiScena(a), f = a.finestre || {}, o = !f.ora || f.ora === 'vera' ? 'giorno' : f.ora;
@@ -2441,7 +2447,8 @@ function applicaScena(a){
   /* le finestre: il paesaggio della scena con la sua ora, il suo tempo e le sue luci; una scena «solo suoni» non le tocca
      (le atmosfere di prima senza paesaggio cambiano ora e tempo solo all'aperto: nella taverna non piove) */
   const fin = f ? Object.fromEntries(Object.entries({ora: f.ora || 'vera', meteo: f.meteo || 'sereno', intensita: f.intensita, luci: f.luci, scuri: f.scuri}).filter(([, v]) => v != null)) : null;
-  if (fin) Object.assign(fin, {nebbiaSale: false, nebbiaSaleK0: 0});
+  if (fin) Object.assign(fin, {nebbiaSale: false, nebbiaSaleK0: 0, meteoVero: fin.meteo === 'vero'});
+  if (fin && fin.meteo === 'vero'){ fin.meteoDove = scena.meteoDove || METEO_DOVE_PRED; delete fin.meteo; delete fin.intensita; fin.vento = null; conMeteoFuori(fin); }
   if (comandaDM()) { if (p || fin) avviso('Le finestre sono in mano a DMaster: cambio solo i suoni', true); }
   else if (p) cambia(Object.assign(scenaDi(p), {acceso: true}, fin || {}));
   else if (fin && !eInterno(inOnda)) cambia(Object.assign({acceso: true}, fin));
@@ -2468,7 +2475,7 @@ function scenaDiAdesso(nome, soloSuoni){
     musica: m.acceso ? {id: ora ? ora.id : (m.brani && m.brani[m.i || 0] ? m.brani[m.i || 0].id : null), casuale: !!m.casuale} : null,
     tempo: !!(bardStato.tempo && bardStato.tempo.acceso), vita: vitaOn(), finestre: null};
   if (p){ a.pid = p.id; a.parola = (p.parole || [])[0] || null;
-    a.finestre = {ora: scena.ora || 'vera', meteo: scena.meteo || 'sereno', intensita: scena.intensita ?? .75};
+    a.finestre = {ora: scena.ora || 'vera', meteo: scena.meteoVero ? 'vero' : scena.meteo || 'sereno', intensita: scena.intensita ?? .75};
     if (haInterruttori(p)){ a.finestre.luci = Object.assign({t: 1, l: 1, c: 1}, scena.luci || {}); a.finestre.scuri = !!scena.scuri; } }
   else a.med = medaglioneDaNome(a.nome, 'sottofondo');
   return a;
@@ -3133,7 +3140,13 @@ const AZIONI = {
   chiudiFoglio: () => chiudiFoglio(),
   ora: v => cambia({ora:v}),
   luceTaverna: v => { if (v === 'scuri') return cambia({scuri: !scena.scuri}); const l = Object.assign({t: 1, l: 1, c: 1}, scena.luci || {}); l[v] = l[v] ? 0 : 1; cambia({luci: l}); },
-  meteo: v => cambia({meteo:v, vento:null}),   /* 8/11: il vento lo decide il tempo */
+  meteo: v => {   /* 8/11: il vento lo decide il tempo · 5/12: «Come fuori» = il tempo di adesso a casa (js/meteo.js) */
+    if (v !== 'vero') return cambia({meteo: v, vento: null, meteoVero: false});
+    const s = {meteoVero: true, meteoDove: scena.meteoDove || METEO_DOVE_PRED, nebbiaSale: false};
+    const m = meteoFuori(s.meteoDove); if (m) Object.assign(s, {meteo: m.meteo, intensita: m.intensita, vento: m.vento});
+    else avviso('Chiedo il tempo di fuori: arriva fra qualche secondo');
+    cambia(s);
+  },
   fps: (v, b) => { cambia({fps:+v}); b.parentNode.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); },
   accendi: () => cambia({acceso: !scena.acceso}),
   /* 2/12 (Maurizio: «su Illusionist serve pulsante per accendere o spegnere audio, suoni ambientali e musica»): spento = Bard
@@ -3173,7 +3186,7 @@ const AZIONI = {
   aggiungiPaesaggio: () => apriAggiungiPaesaggio(),
   aggiungiWebVai: () => { chiudiFoglio(); vistaPaesaggi = 'web'; vai('paesaggi'); setTimeout(() => { const i = $('#cercaWeb'); i && i.focus(); }, 50); },
   aggiungiYTVai: () => { chiudiFoglio(); vistaPaesaggi = 'yt'; vai('paesaggi'); },
-  vento: v => cambia({vento: v === '' ? null : +v}),
+  vento: v => cambia({vento: v === '' ? null : +v, meteoVero: false}),
   movimento: (v, b) => { cambia({movimento: scena.movimento === false}); b.setAttribute('aria-checked', String(scena.movimento !== false)); },
   prospettiva: (v, b) => { cambia({prospettiva: scena.prospettiva === false}); b.setAttribute('aria-checked', String(scena.prospettiva !== false)); },
   vistaP: v => { vistaPaesaggi = v; disegnaPaesaggi(); },

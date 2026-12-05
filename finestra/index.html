@@ -32,6 +32,7 @@
 <script src="../js/inseguitore.js?v=5"></script>
 <script src="../js/uccelli.js?v=10"></script>
 <script src="../js/bard.js?v=19"></script>
+<script src="../js/meteo.js?v=1"></script>
 <script src="../js/libreria.js?v=2.16"></script>
 <script>
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -374,6 +375,7 @@ function applica(nuova, salva = true){
   if (nuova && nuova !== scena && 'haImmagini' in nuova && !nuova.immagini && !nuova.yt) return;   /* (all'avvio la pagina applica la sua: quella passa sempre) */
   if (nuova && nuova !== scena) nuova = piuNuove(nuova);   /* 2/12: un telefono rimasto indietro non riporta i file vecchi */
   scena = Object.assign({}, PREDEFINITA, nuova);
+  if (typeof conMeteoFuori === 'function') conMeteoFuori(scena);   /* 5/12: «Come fuori» nel Tempo: il tempo di adesso (js/meteo.js) */
   try { vista.impostaLuci(scena.luci); } catch(e) {}   /* 21/11: gli interruttori della taverna deserta */
   if (paesaggioInVista === null) saleK = scena.nebbiaSale ? 1 : 0;   /* appena aperta (anteprima nell'app, pagina dal vivo): la nebbia è già dov'è sugli schermi */
   if (salva){ scrivi('finestre-scena', scena); salvaInRete(); }
@@ -535,6 +537,10 @@ if (bard){
   bard.imposta({qui: bard.stato.dove === 'stanza'});
   setInterval(() => bard.imposta({muto: Date.now() < serataFino}), 2000);
 }
+/* 5/12 · il tempo di fuori (js/meteo.js): ogni minuto si guarda, e quando arriva un tempo nuovo la scena lo prende */
+function seguiMeteoFuori(){ if (typeof conMeteoFuori === 'function' && conMeteoFuori(scena)){ scrivi('finestre-scena', scena); if (bard) bard.suScena(scena); } }
+if (typeof meteoFuoriArrivato !== 'undefined') meteoFuoriArrivato = seguiMeteoFuori;
+setInterval(seguiMeteoFuori, 60000);
 /* 5/12 · I SUONI DEI GESTI (Maurizio: «quando ci sono gli avventori che ridono si sentono risate, quando parlano si sentirà
    un po' che parlano in più, quelli che lanciano i dadi fanno quel rumore quando li lanciano»). Il motore dice quale tratto
    dell'animazione comincia (js/vista.js, suGesto); il profilo dei suoni del paesaggio («…_suoni.json», campo «gesti») dice
