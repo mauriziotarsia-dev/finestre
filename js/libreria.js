@@ -55,7 +55,7 @@ function nomeFile(p, parte, est = 'jpg'){
   const kw = parole.map(x => slug(x, 20)).filter(Boolean).join('.');
   return `${p.id}_${p.tipo}_${slug(p.nome) || 'paesaggio'}${kw ? '@' + kw : ''}_${parte}.${est}`;
 }
-const MODELLO_NOME = /^([a-z0-9]+)_(painterly|inked|classic_oil|foto|video|fiammingo|film|lume|fiaba)_([a-z0-9-]+)(?:@([a-z0-9.-]+))?_((?:est-)?(?:giorno|alba|tramonto|notte|scuri|profondita|cielo-(?:giorno|alba|tramonto|notte)|fermo-(?:giorno|alba|tramonto|notte)|maschera-(?:giorno|alba|tramonto|notte)|anim-(?:giorno|alba|tramonto|notte)|mini-(?:fermo-)?(?:giorno|alba|tramonto|notte|scuri)|comignoli)|yt-[0-9a-f]{22})\.(jpg|png|mp4|json)$/;
+const MODELLO_NOME = /^([a-z0-9]+)_(painterly|inked|classic_oil|foto|video|fiammingo|film|lume|fiaba)_([a-z0-9-]+)(?:@([a-z0-9.-]+))?_((?:est-)?(?:giorno|alba|tramonto|notte|scuri|profondita|cielo-(?:giorno|alba|tramonto|notte)|fermo-(?:giorno|alba|tramonto|notte)|maschera-(?:giorno|alba|tramonto|notte)|anim-(?:giorno|alba|tramonto|notte)|mini-(?:fermo-)?(?:giorno|alba|tramonto|notte|scuri)|comignoli|suoni)|yt-[0-9a-f]{22})\.(jpg|png|mp4|json)$/;
 /* «est-…»: la vista per il TV (Maurizio, 29/10: TV verso est, orizzontale e in 4K, finestrelle verso nord; ogni paesaggio
    ha due soggetti, uno al centro di ciascuna vista; stessa ora e stesso tempo). est-giorno, est-alba…, est-profondita,
    est-anim-giorno, est-fermo-giorno… accanto a quelli della vista nord, nello stesso paesaggio */
@@ -178,6 +178,8 @@ const caricaAnimazione = (casa, p, ora, blob) => carica(casa, p, 'anim-' + ora, 
 /* 4/11 · dove sale il fumo: …_comignoli.json (vista nord) e …_est-comignoli.json (TV), {v:1, punti:[{x, y, w}]} in
    frazioni dell'immagine. Il fumo lo disegna la finestra (js/vista.js) */
 /* 9/11: con i fuochi lontani, {v:1, punti, fuochi:[{x, y, w}]} (js/vita.js) */
+/* 5/12 · il profilo dei suoni (…_suoni.json, {vicino, lontano}: vedi js/bard.js bardProfilo) */
+const caricaSuoni = (casa, p, prof) => carica(casa, p, 'suoni', new Blob([JSON.stringify({v:1, vicino: prof.vicino || '', lontano: prof.lontano || ''})], {type:'image/png'}), 'json');
 const caricaComignoli = (casa, p, est, punti, fuochi = punti && punti.fuochi || []) => carica(casa, p, (est ? 'est-' : '') + 'comignoli', new Blob([JSON.stringify({v:1, punti: Array.from(punti || []), fuochi})], {type:'image/png'}), 'json');
 const caricaEstAnimazione = (casa, p, ora, blob) => carica(casa, p, 'est-anim-' + ora, blob, 'mp4');
 const caricaEstFermo = (casa, p, ora, blob) => carica(casa, p, 'est-fermo-' + ora, blob, 'jpg');

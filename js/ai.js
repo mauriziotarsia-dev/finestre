@@ -376,6 +376,51 @@ Answer ONLY with JSON: {"comignoli":[{"x":<0-1000>,"y":<0-1000>,"w":<0-1000>}]} 
     throw ultimo || new Error('Nessuna risposta.');
   },
 
+  /* 5/12 · il profilo dei suoni di un paesaggio (js/bard.js, bardProfilo): cosa c'è vicino a chi guarda e cosa lontano.
+     Maurizio: «Un paesaggio da lontano… non ha suoni di città se c'è una città sullo sfondo. Ci sono rumori e suoni di ciò che
+     è più vicino». Pochi centesimi, come i comignoli */
+  async profiloSuoni(o){
+    const ch = o.chiavi || {};
+    if (!ch.google && !ch.openai) throw Object.assign(new Error('Serve una chiave Google o OpenAI nelle Impostazioni.'), {tipo:'chiave'});
+    const bmp = await createImageBitmap(o.foto), k = Math.min(1, 1280 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    const jpg = await new Promise(r => c.toBlob(r, 'image/jpeg', .88)), b64 = await this.inBase64(jpg);
+    const domanda = `This is a painted landscape seen from a viewpoint. List what a person standing at that viewpoint would HEAR, by separating what is NEAR (the foreground, within about a hundred metres: grass, meadow, woods, trees, olive trees, cypresses, vineyards, fields, a farmhouse, a road, a stream or river only if it is really close) from what is FAR (the background: a town or city, a castle, an abbey or church with a bell tower, a village, farmhouses far away, a river far below, mountains, the sea).
+Answer ONLY with JSON: {"vicino":"<Italian words, lowercase, separated by spaces>","lontano":"<Italian words, lowercase, separated by spaces>"}. Use simple Italian nouns such as: prato erba collina bosco alberi ulivi cipressi querce pini campagna coltivata vigna pascolo fattoria casale strada ruscello fiume lago mare spiaggia porto citta borgo villaggio castello torri abbazia chiesa campanile monastero mura montagne neve.`;
+    const leggi = t => {
+      const j = JSON.parse(String(t).replace(/^[^{]*/, '').replace(/[^}]*$/, ''));
+      const pulisci = x => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z ]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 300);
+      return {vicino: pulisci(j.vicino), lontano: pulisci(j.lontano)};
+    };
+    let ultimo = null;
+    if (ch.google){
+      for (const m of ['gemini-3.5-flash', 'gemini-3-flash-preview', 'gemini-2.5-flash']){
+        let r;
+        try { r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, {method:'POST', headers:{'Content-Type':'application/json', 'x-goog-api-key':ch.google},
+          body: JSON.stringify({contents:[{parts:[{inline_data:{mime_type:'image/jpeg', data:b64}}, {text:domanda}]}], generationConfig:{responseMimeType:'application/json', temperature:0}})}); }
+        catch(e) { ultimo = this.rete('Google', e); continue; }
+        if (r.status === 404 || r.status === 400){ ultimo = await this.errore(r, 'Google'); continue; }   /* modello che non c'è (più): il prossimo */
+        if (!r.ok){ ultimo = await this.errore(r, 'Google'); if (ultimo.tipo === 'credito' || ultimo.tipo === 'chiave') break; continue; }
+        const d = await r.json(), t = ((((d.candidates || [])[0] || {}).content || {}).parts || []).map(x => x.text || '').join('');
+        try { return leggi(t); } catch(e) { ultimo = new Error('Risposta di Google non leggibile.'); }
+      }
+    }
+    if (ch.openai){
+      for (const m of ['gpt-5-mini', 'gpt-4.1-mini']){
+        let r;
+        try { r = await fetch('https://api.openai.com/v1/chat/completions', {method:'POST', headers:{'Content-Type':'application/json', Authorization:'Bearer ' + ch.openai},
+          body: JSON.stringify({model:m, response_format:{type:'json_object'}, messages:[{role:'user', content:[{type:'text', text:domanda}, {type:'image_url', image_url:{url:'data:image/jpeg;base64,' + b64}}]}]})}); }
+        catch(e) { ultimo = this.rete('OpenAI', e); continue; }
+        if (r.status === 404 || r.status === 400){ ultimo = await this.errore(r, 'OpenAI'); continue; }
+        if (!r.ok){ ultimo = await this.errore(r, 'OpenAI'); break; }
+        const d = await r.json();
+        try { return leggi(((d.choices || [])[0] || {}).message.content); } catch(e) { ultimo = new Error('Risposta di OpenAI non leggibile.'); }
+      }
+    }
+    throw ultimo || new Error('Nessuna risposta.');
+  },
+
   /* ── animazioni con Gemini Omni Flash ────────────────────────────────────── */
   /* anima({chiave, modello, foto:Blob, fotoFine?:Blob, secondi?, prompt, fuoco, progresso(p, stato)}) → Blob mp4.
      16/11 · fotoFine: il pezzo va da una posa all'altra (Image1 → Image2); secondi: la durata chiesta (solo i modelli con «durata»).

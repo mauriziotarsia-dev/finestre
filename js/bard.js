@@ -86,9 +86,9 @@ const BARD_VITA = [
    prompt:'A single distant cuckoo calling a few times in the woods, nothing else', varia:['', 'closer, from the edge of the forest', 'very far away, across the valley']},
   {id:'rapace', nome:'Rapace', med:'uccello', modo:'colpo', ore:['giorno'], vol:.3, ogni:[90, 260], n:3, parole:/vall|mont|castell|collin|rup|picch|torr/,
    prompt:'A single hawk cry echoing over a wide valley, nothing else', varia:['a buzzard', 'a kestrel, two short cries', 'an eagle, far away']},
-  {id:'corvo', nome:'Corvi', med:'uccello', modo:'colpo', ore:['alba', 'giorno', 'tramonto'], vol:.26, ogni:[80, 240], n:3, parole:/castell|torr|campagn|coltiv|abbazi|citt/,
+  {id:'corvo', lontano:true, nome:'Corvi', med:'uccello', modo:'colpo', ore:['alba', 'giorno', 'tramonto'], vol:.26, ogni:[80, 240], n:3, parole:/castell|torr|campagn|coltiv|abbazi|citt/,
    prompt:'Crows cawing in the distance over fields, a few calls, nothing else', varia:['', 'a single raven croaking', 'jackdaws around an old tower']},
-  {id:'grilli', nome:'Grilli', med:'grillo', modo:'letto', ore:['tramonto', 'notte'], vol:.4, n:3,
+  {id:'grilli', nome:'Grilli', med:'grillo', modo:'letto', ore:['giorno', 'tramonto', 'notte'], kOre:{giorno:.5}, vol:.4, n:3,   /* 5/12 (Maurizio: «di giorno i grilli e gli uccellini»): anche di giorno, più piano */
    prompt:'Crickets chirping steadily on a calm warm night in the countryside, no other animals, no wind, no music',
    varia:['', 'a few crickets close by and many far away', 'field crickets and a bush cricket']},
   {id:'civetta', nome:'Civetta', med:'civetta', modo:'colpo', ore:['notte'], vol:.38, ogni:[45, 140], n:4,
@@ -109,24 +109,40 @@ const BARD_VITA = [
      vista dalla campagna (o da lontano) non si sente; restano campane, cani, corvi, pecore */
   {id:'citta', nome:'Città lontana', med:'mercato', modo:'letto', ore:['giorno'], vol:.22, n:2, parole:/citt|borg|villagg|mercat|torri|paese|porto/, nonParole:/campagn|coltiv|collin|lontan|orizzont/,
    prompt:'Distant medieval town heard from far away outside the walls: faint voices, a blacksmith hammering, cart wheels, very soft and distant, no music', varia:['', 'a market day, a distant crowd and animals']},
-  {id:'campane', nome:'Campane', med:'campana', modo:'colpo', ore:['alba', 'giorno', 'tramonto'], vol:.4, ogni:[240, 720], n:4, parole:/abbazi|monaster|chies|campanil|citt|borg|villagg|cattedral|convent|pieve/, ancheNeve:true,
+  {id:'campane', lontano:true, nome:'Campane', med:'campana', modo:'colpo', ore:['alba', 'giorno', 'tramonto'], vol:.4, ogni:[240, 720], n:4, parole:/abbazi|monaster|chies|campanil|citt|borg|villagg|cattedral|convent|pieve/, ancheNeve:true,
    prompt:'A distant medieval church bell across a valley, natural reverb, nothing else', varia:['a single deep bell tolling slowly five times', 'two bells ringing a short peal', 'a small monastery bell ringing quickly', 'a large bell striking three times, very far away']},
-  {id:'cani', nome:'Cani lontani', med:'ringhio', modo:'colpo', ore:['tramonto', 'notte'], vol:.24, ogni:[100, 320], n:3, parole:/citt|borg|villagg|fattori|campagn|cascin|paese/,
+  {id:'cani', lontano:true, nome:'Cani lontani', med:'ringhio', modo:'colpo', ore:['tramonto', 'notte'], vol:.24, ogni:[100, 320], n:3, parole:/citt|borg|villagg|fattori|campagn|cascin|paese/,
    prompt:'A dog barking far away in a village at night, nothing else', varia:['a few barks', 'two dogs answering each other', 'a single howl and a bark']},
   {id:'pecore', nome:'Pecore', med:'campana', modo:'colpo', ore:['giorno'], vol:.26, ogni:[70, 220], n:3, parole:/campagn|pascol|collin|prat|fattori|cascin|coltiv/,
    prompt:'Sheep far away in hilly pastures, nothing else', varia:['sheep bleating and a cowbell', 'a flock of sheep with small bells passing', 'a few goats bleating']},
   /* al chiuso: la taverna (13/11, Maurizio: «una finestra e due finestrelle dentro una taverna») */
-  {id:'taverna-sala', nome:'Sala della taverna', med:'boccale', modo:'letto', vol:.42, n:3, interno:true, parole:/tavern|locand|osteria/,
+  /* ⚠ 5/12 · LA TAVERNA PER ORA (Maurizio: «Nella taverna con le persone un po' di brusio, rumori di taverna, ma di notte ci sarà
+     rumore di qualcuno che scopa per terra, di qualcuno che dorme in lontananza, basso crepitio del fuoco»). ore = quando si
+     sente (al chiuso); le risate, i dadi, le voci vicine e i brindisi vengono dai gesti delle animazioni (modo «gesto», vedi
+     bardGesti): si sentono quando ridono, lanciano i dadi, raccontano, brindano */
+  {id:'taverna-sala', nome:'Sala della taverna', med:'boccale', modo:'letto', vol:.42, n:3, interno:true, parole:/tavern|locand|osteria/, ore:['giorno', 'tramonto'],
    prompt:'Medieval tavern common room heard from a small window in the next room: many people talking and murmuring, occasional laughter, cups and plates, no music, no clear words',
    varia:['', 'a quieter evening, fewer voices, a few low conversations', 'a lively crowd, louder, a few cheers']},
   {id:'camino', nome:'Camino', med:'fuoco', modo:'letto', vol:.3, n:2, interno:true,
    prompt:'A large stone fireplace with a crackling wood fire, steady, warm, nothing else', varia:['', 'logs popping and hissing now and then']},
-  {id:'boccali', nome:'Boccali', med:'boccale', modo:'colpo', vol:.32, ogni:[18, 55], n:4, interno:true, parole:/tavern|locand|osteria/,
+  {id:'boccali', nome:'Boccali', med:'boccale', modo:'colpo', vol:.32, ogni:[18, 55], n:4, interno:true, parole:/tavern|locand|osteria/, ore:['giorno', 'tramonto'],
    prompt:'In a medieval tavern, nothing else', varia:['two pewter tankards clinking and a short cheer', 'a wooden tankard set down hard on a table', 'ale poured from a barrel tap into a mug', 'several mugs clinking at a table']},
-  {id:'risata', nome:'Risate', med:'boccale', modo:'colpo', vol:.3, ogni:[35, 110], n:4, interno:true, parole:/tavern|locand|osteria/,
+  {id:'risata', nome:'Risate', med:'boccale', modo:'gesto', vol:.34, n:4, interno:true, parole:/tavern|locand|osteria/,
    prompt:'In a medieval tavern, a few seconds, no clear words, nothing else', varia:['a burst of hearty laughter from a group of men', 'a woman laughing and a man joining in', 'a table of drinkers laughing loudly', 'a short chuckle and applause']},
-  {id:'sedie', nome:'Sedie e tavoli', med:'porta', modo:'colpo', vol:.26, ogni:[45, 140], n:3, interno:true, parole:/tavern|locand|osteria/,
+  {id:'sedie', nome:'Sedie e tavoli', med:'porta', modo:'colpo', vol:.26, ogni:[45, 140], n:3, interno:true, parole:/tavern|locand|osteria/, ore:['giorno', 'tramonto'],
    prompt:'In a medieval tavern with a stone floor, nothing else', varia:['a heavy wooden chair dragged on the floor', 'a bench scraping and someone sitting down', 'a fist knocking twice on a wooden table']},
+  {id:'impasto', nome:'Pane impastato', med:'fuoco', modo:'colpo', vol:.26, ogni:[25, 70], n:3, interno:true, parole:/tavern|locand|osteria/, ore:['alba'],
+   prompt:'In a quiet medieval kitchen at dawn, a woman kneading bread dough on a floured wooden table, soft thumps, nothing else', varia:['', 'folding and slapping the dough twice', 'dusting flour and pressing the dough']},
+  {id:'stoviglie', nome:'Stoviglie', med:'boccale', modo:'colpo', vol:.22, ogni:[20, 60], n:3, interno:true, parole:/tavern|locand|osteria/, ore:['giorno'],
+   prompt:'In a medieval tavern, nothing else', varia:['a wooden spoon scraping a clay bowl of soup', 'clay plates stacked on a wooden table', 'a ladle knocking on an iron pot']},
+  {id:'scopa', nome:'Scopa', med:'porta', modo:'colpo', vol:.2, ogni:[60, 180], n:3, interno:true, parole:/tavern|locand|osteria/, ore:['notte'],
+   prompt:'A straw broom slowly sweeping a stone floor in an empty medieval tavern at night, heard from across the room, nothing else', varia:['', 'a few slow strokes and a pause', 'sweeping under a bench']},
+  {id:'russare', nome:'Uno che dorme', med:'civetta', modo:'colpo', vol:.16, ogni:[30, 90], n:3, interno:true, parole:/tavern|locand|osteria/, ore:['notte'],
+   prompt:'A man snoring softly, asleep on a tavern table, heard from across a quiet room at night, nothing else', varia:['', 'a deep slow snore and a sigh', 'snoring and mumbling in his sleep']},
+  {id:'dadi', nome:'Dadi', med:'boccale', modo:'gesto', vol:.34, n:3, interno:true, parole:/tavern|locand|osteria/,
+   prompt:'Bone dice rolled and tumbling on a wooden tavern table, nothing else', varia:['', 'dice shaken in a leather cup and thrown on the table', 'dice rolled and a short groan']},
+  {id:'voci', nome:'Voci al tavolo', med:'boccale', modo:'gesto', vol:.3, n:3, interno:true, parole:/tavern|locand|osteria/,
+   prompt:'Two or three men talking in low voices at a medieval tavern table, close by, no clear words, a few seconds, no music', varia:['', 'a man telling a story and another answering', 'a friendly murmur and a short laugh']},
   /* quando nelle finestre passa lo stormo (l'effetto di Illusionist) */
   {id:'stormo', nome:'Stormo', med:'stormo', modo:'effetto', vol:.55, n:3,
    prompt:'A flock of small birds flying past overhead, many wings flapping and chirping, passing by and fading away', varia:['', 'starlings, a large murmuration', 'pigeons taking off together']},
@@ -143,13 +159,27 @@ function bardParole(sc){
   let n = ''; try { n = decodeURIComponent(String(u).split('?')[0].split('/').pop()); } catch(e) { n = String(u); }
   return n.toLowerCase().replace(/^[a-z0-9]+_(?:painterly|inked|classic_oil|foto|video|fiammingo|film|lume|fiaba)_/, '').replace(/_[a-z-]+\.(?:jpg|png)$/, '').replace(/[^a-z]+/g, ' ');
 }
+/* ⚠ 5/12 · IL PROFILO DEI SUONI DI UN PAESAGGIO: il file «…_suoni.json» del paesaggio (sc.immagini.suoni), {vicino, lontano}:
+   parole di quello che c'è vicino a chi guarda (prato, bosco, ulivi, campagna…) e di quello che si vede lontano (città,
+   castello, abbazia, campanile…). Lo scrive l'AI quando si crea il paesaggio (o Claude a mano); si legge una volta */
+const BARD_PROFILI = {};
+let bardProfiloArrivato = null;
+function bardProfilo(sc){
+  const u = sc && sc.immagini && sc.immagini.suoni; if (!u) return null;
+  if (u in BARD_PROFILI) return BARD_PROFILI[u];
+  BARD_PROFILI[u] = null;
+  fetch(u).then(r => r.ok ? r.json() : null).then(j => { if (j){ BARD_PROFILI[u] = j; if (bardProfiloArrivato) bardProfiloArrivato(); } }).catch(() => {});
+  return null;
+}
 /* quanto si sente ogni suono del paesaggio adesso (0 = niente) */
 function bardVitaAdesso(sc, ora){
   const out = {}; if (!sc || sc.acceso === false || sc.yt) return out;
   const m = sc.meteo || 'sereno', k = sc.intensita == null ? .75 : sc.intensita, parole = bardParole(sc), interno = /\binterno\b/.test(parole);
   const vento = sc.vento == null ? (BARD_VENTO[m] || .15) : sc.vento;
+  /* 5/12 · vicino e lontano (vedi bardProfilo): senza profilo, le parole del nome come prima */
+  const prof = bardProfilo(sc), pv = prof ? String(prof.vicino || '') : parole, pl = prof ? String(prof.lontano || '') : '';
   for (const v of BARD_VITA){
-    if (v.modo === 'effetto') continue;
+    if (v.modo === 'effetto' || v.modo === 'gesto') continue;
     if (!!v.interno !== interno) continue;
     if (interno){   /* al chiuso il tempo non conta; l'ora sì: all'alba la taverna è quasi vuota, la sera piena */
       if (v.parole && !v.parole.test(parole)) continue;
@@ -157,18 +187,23 @@ function bardVitaAdesso(sc, ora){
          l'interruttore dei camini (spenti: resta lo scoppiettio basso della brace) */
       const deserta = /\bdeserta\b/.test(parole);
       if (deserta && v.id !== 'camino') continue;
-      const cam = v.id === 'camino' && deserta ? Math.max(.2, sc.luci && sc.luci.c != null ? +sc.luci.c : 1) : 1;
-      /* 3/12 (Maurizio: sì): di notte nella taverna c'è solo uno che dorme sul tavolo: niente sala (Maurizio: «e notte nessun
-         brusio»), boccali, risate e sedie; il camino resta */
-      const notteQuieta = ora === 'notte' && v.id !== 'camino' ? 0 : 1;
-      if (!notteQuieta) continue;
-      out[v.id] = v.vol * (deserta ? 1 : ({alba: .35, giorno: .75, tramonto: 1, notte: 1}[ora] || 1)) * cam * notteQuieta;
+      /* 5/12 (Maurizio: «Nella taverna deserta il crepitio aumenta o diminuisce con le torce accese o spente, in proporzione con
+         quante lo sono»): le tre luci (camini, torce a muro, lampadario) contano uguali; tutto spento resta la brace bassa */
+      const lu = Object.assign({c: 1, t: 1, l: 1}, sc.luci || {});
+      const cam = v.id === 'camino' && deserta ? .15 + .85 * ((+!!lu.c) + (+!!lu.t) + (+!!lu.l)) / 3 : 1;
+      if (!deserta && v.ore && !v.ore.includes(ora)) continue;
+      /* la taverna con le persone: all'alba quasi vuota, il giorno tranquillo, la sera piena; di notte il fuoco basso */
+      const kOra = deserta ? 1 : v.id === 'camino' ? ({alba: .7, giorno: .8, tramonto: 1, notte: .55}[ora] || 1) : ({alba: .6, giorno: .7, tramonto: 1, notte: 1}[ora] || 1);
+      out[v.id] = v.vol * kOra * cam;
       continue;
     }
     if (v.ore && !v.ore.includes(ora)) continue;
-    if (v.parole && !v.parole.test(parole)) continue;
-    if (v.nonParole && v.nonParole.test(parole)) continue;
+    /* ⚠ 5/12 (Maurizio: «Un paesaggio da lontano… non ha suoni di città se c'è una città sullo sfondo. Ci sono rumori e suoni
+       di ciò che è più vicino»): un suono legato a qualcosa si sente se quella cosa è vicina; da lontano arrivano solo
+       quelli che arrivano davvero (lontano:true: campane, cani, corvi), più piano */
     let f = 1;
+    if (v.parole && !v.parole.test(pv)){ if (v.lontano && v.parole.test(pl)) f = .7; else continue; }
+    if (v.nonParole && v.nonParole.test(pv)) continue;
     const animale = !['fiume', 'mare', 'fronde', 'citta', 'campane'].includes(v.id);
     if (m === 'pioggia') f = animale ? (v.id === 'rane' ? .8 : 0) : .7;
     else if (m === 'temporale') f = animale ? 0 : .5;
@@ -176,6 +211,7 @@ function bardVitaAdesso(sc, ora){
     else if (m === 'nebbia') f = animale ? .6 * (1 - .4 * k) : .8;
     else if (m === 'nuvoloso') f = animale ? .8 : 1;
     if (v.colVento) f *= Math.min(1.6, .35 + 1.3 * vento);
+    if (v.kOre && v.kOre[ora] != null) f *= v.kOre[ora];
     if (f > .02) out[v.id] = v.vol * f;
   }
   return out;
@@ -328,7 +364,7 @@ class LettoreBard {
 
   /* ── lo stato ────────────────────────────────────────────────────────────── */
   applica(stato){ this.stato = Object.assign({}, BARD_PRED, stato || {}); this._aggiorna(); }
-  suScena(scena){ this.scena = scena; this.vitaAdesso = null; this._aggiorna(); }
+  suScena(scena){ this.scena = scena; this.vitaAdesso = null; bardProfiloArrivato = () => { this.vitaAdesso = null; this._aggiorna(); }; this._aggiorna(); }
   imposta({qui, muto}){ if (qui != null) this.qui = !!qui; if (muto != null) this.muto = !!muto; this._aggiorna(); }
   _aggiorna(){
     const s = this.stato, on = this.attivo;

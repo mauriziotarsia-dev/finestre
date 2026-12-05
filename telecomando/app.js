@@ -9,7 +9,7 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp
 const leggi = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch(e) { return d; } };
 const scrivi = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) {} };
 const euro = n => (n < .1 ? n.toFixed(3) : n.toFixed(2)).replace('.', ',') + ' $';
-const VERSIONE = '7.10';
+const VERSIONE = '7.11';
 /* 8/11 · l'app si aggiorna da sola (Maurizio: «vedo ancora il quadrato con la doppia finestra»: sul telefono restava la
    versione vecchia anche dopo averla chiusa). Quando torna in primo piano, e ogni 10 minuti, chiede al server quale
    app.js c'è adesso; se è un'altra, ricarica (mai mentre un lavoro AI è in corso) */
@@ -1412,6 +1412,7 @@ async function faiVistaEst(p, fotoNord, descrizione, conSole, bozzaEst = null, o
   aggiornaInLibreria(p);
   await faiProfondita(p, jpg, true);
   if (!eInterno(p)) await faiComignoli(p, jpg, true);
+  if (!eInterno(p)) await faiSuoni(p, jpg);
 }
 /* 4/11 · il fumo dei comignoli: l'AI guarda la luce del giorno e dice dove sale (js/ai.js trovaComignoli); il fumo
    lo disegna poi la finestra, dal vivo. Pochi centesimi; se non riesce il paesaggio va bene lo stesso */
@@ -1423,6 +1424,15 @@ async function faiComignoli(p, foto, est = false){
     p.immagini[(est ? 'est-' : '') + 'comignoli'] = await caricaComignoli(casa, p, est, punti) + '?v=' + Date.now().toString(36);
     passo(k, 'fatto', eti + ': ' + (punti.length ? punti.length + (punti.length === 1 ? ' comignolo' : ' comignoli') : 'nessuna casa da cui farlo salire'));
   } catch(e) { passo(k, 'errore', eti + ': ' + e.message); }
+}
+/* 5/12 · cosa si sente: l'AI guarda la vista del TV e dice cosa c'è vicino e cosa lontano (js/bard.js, bardProfilo) */
+async function faiSuoni(p, foto){
+  passo('suoni', 'ora', 'Suoni del paesaggio: guardo cosa c\'è vicino e cosa lontano…');
+  try {
+    const prof = await Ai.profiloSuoni({chiavi: imp.chiavi, foto});
+    p.immagini.suoni = await caricaSuoni(casa, p, prof) + '?v=' + Date.now().toString(36);
+    passo('suoni', 'fatto', 'Suoni del paesaggio: vicino ' + (prof.vicino || '—') + ' · lontano ' + (prof.lontano || '—'));
+  } catch(e) { passo('suoni', 'errore', 'Suoni del paesaggio: ' + e.message); }
 }
 async function faiAnimazione(p, foto, ora, elementi, tv = false){
   const pre = tv ? 'est-' : '', eti = (tv ? 'TV · ' : '') + (ora !== 'giorno' ? NOME_ORA[ora][0].toUpperCase() + NOME_ORA[ora].slice(1) + ' · ' : ''), ka = pre + 'anim-' + ora, kf = pre + 'fermo-' + ora;
