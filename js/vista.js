@@ -49,6 +49,7 @@ uniform float uLato, uT, uAspetto;
 uniform vec3 uOcchio;         /* dov'è chi guarda: x a destra-sinistra (-1..1), z vicinanza (-1 lontano .. 1 vicino) */   /* aspetto = larghezza/altezza della vista */
 uniform vec2 uPix;           /* dimensione del foro in pixel */
 uniform float uCoperto, uNebbia, uPioggia, uNeve, uTempesta, uVento;
+uniform float uManto;         /* 5/12 · la neve posata sul paesaggio (0…1), vedi «LA NEVE CHE SI POSA» */
 uniform float uTV;            /* 9/11: la strada fatta col vento (somma di vento × tempo), al posto di uT × uVento */
 uniform float uLampo, uLampoX, uLampoS, uLampoB;   /* S: seme della forma del fulmine, B: 1 se il fulmine si vede */
 uniform float uNotteFinta, uLuce, uBuio, uQualita;
@@ -1149,6 +1150,35 @@ void main(){
       float dd = segmento(P, coda, testa), lungo = clamp(dot(P - coda, testa - coda) / max(1., dot(testa - coda, testa - coda)), 0., 1.);
       stelle += vec3(.95, .97, 1.) * exp(-dd * dd / (.5 * scP * scP + .25)) * lungo * lungo * sin(3.14159 * uMeteoraK) * 1.6 * smoothstep(.3, .8, sky) * uNotte * (1. - uCoperto * .7) * (1. - .85 * nuv);   /* 9/11: dietro le nuvole si vede appena */
     }
+#ifndef LEGGERO
+    /* 5/12 · LA NEVE CHE SI POSA (Maurizio: «sui paesaggi all'aperto quando nevica si imbiancasse il paesaggio nel giro di
+       qualche decina di secondi e quando finisce di nevicare tornasse normale nel giro di ancora meno secondi»). uManto è
+       quanta neve c'è per terra (0…1: sale e scende in finestra/index.html). La neve si posa su quello che guarda in su:
+       dalla mappa di profondità, dove il terreno si allontana salendo (prati, tetti, la cima delle chiome; i muri e i
+       tronchi no), e dal dipinto, dove un punto è più chiaro di quello sotto (preso dalla luce che viene dall'alto); a
+       chiazze ferme sull'immagine, prima lontano e sul chiaro, poi dappertutto. Il buio (ombre, porte, sotto gli alberi),
+       il cielo e di notte le finestre accese restano com'erano. La neve tiene le forme del dipinto: più chiara e fredda,
+       con un filo del colore di sotto; di notte azzurrina e poco chiara. Il cielo coperto che c'è quando nevica (sotto)
+       la rende grigia come dal vero */
+    if (uManto > .005 && uDentro < .5){
+      vec2 dy = vec2(0., .006);
+      float lc = dot(col, vec3(.299, .587, .114)), ln = lc / (1. - .6 * uNotte);
+      float lsu = dot(foto(uImg0, uCrop0, uv - dy), vec3(.299, .587, .114)), lgiu = dot(foto(uImg0, uCrop0, uv + dy), vec3(.299, .587, .114));
+      float lb = (lsu + lgiu + lc) / 3., cima = clamp((lc - lgiu) * 6. + .5, 0., 1.);
+      float su = .5;
+      if (uHaDep0 > .5){ vec2 dd = vec2(0., .007); su = clamp((prof(uDep0, uCropD0, uv + dd, 1.) - prof(uDep0, uCropD0, uv - dd, 1.)) * 35. + .5, 0., 1.); }
+      vec2 ui = uCrop0.xy + uv * uCrop0.zw;
+      float macchie = rumore(ui * vec2(148., 83.)) * .6 + rumore(ui * vec2(36., 20.) + 7.) * .4, lonN = 1. - n;
+      float punti = .28 * smoothstep(.05, .4, ln) + .25 * cima + .27 * macchie + .15 * smoothstep(.3, .9, lonN) + .4 * (su - .5) + .12;
+      float soglia = 1.05 - uManto * .9;
+      float lume = smoothstep(.3, .6, col.r) * smoothstep(1.15, 1.5, col.r / max(col.b, .01)) * uNotte;
+      float m = smoothstep(soglia, soglia + .3, punti) * (1. - sky) * (1. - lume) * smoothstep(.03, .22, ln) * .83
+              * max(.45 + .55 * smoothstep(.5, .62, su), smoothstep(.35, .8, lonN) * .85);
+      float lt = mix(clamp(.32 + 1.2 * lc + (lc - lb), 0., .98), clamp(.1 + 2.2 * lc + .8 * (lc - lb), 0., .6), uNotte);
+      vec3 sn = mix(vec3(.93, .96, 1.), vec3(.82, .9, 1.08), uNotte) * lt * .82 + col * (.18 * lt / max(lc, .05));
+      col = mix(col, sn, m);
+    }
+#endif
     float l = dot(col, vec3(.299, .587, .114)); l0 = l;
     /* notte finta (quando manca l'immagine della notte): luna, blu, poco colore */
     col = mix(col, vec3(l) * vec3(.55, .68, 1.) * .23, uNotteFinta);
@@ -1682,7 +1712,7 @@ class Vista {
     this.p = programma(VERT, FRAG, ['aPos']);
     this.fumoDati = new Float32Array(32); this.fumoForza = new Float32Array(8);
     this.u = posizioni(this.p, ['uOcchio','uImg0b','uVmix','uImg0','uImg1','uDep0','uDep1','uMap','uCrop0','uCrop1','uCropD0','uCropD1','uUccelli','uCielo0','uCielo1','uCieloM0','uCieloM1','uCieloX','uFermo0','uFermo1','uHaFermo0','uHaFermo1','uRap0','uHaRap0','uVentoT','uAlberiM','uHaVento','uU','uNU','uUBox','uFumo','uFumoI','uNFumo','uFumoA','uFiamma','uFiammaS','uFiammaL','uNFiamma','uFiamT','uHaFiamT','uCamino','uNCamino','uParte','uNParte','uIns0','uIns1','uRiqBox','uRiqTile','uRiqSam','uRiqW','uRiqSam2','uRiqW2','uRiqSam3','uRiqW3','uNebV','uNebG','uDentro','uFascioD','uFascioC','uVelo','uFuoriK','uPolvK','uScuro','uChiar','uNotte','uOmbre','uMeteora','uMeteoraK','uMix','uRiq1','uHaImg','uHaDep0','uHaDep1','uMovimento0','uMovimento1',
-      'uLato','uT','uTV','uRaf','uAspetto','uPix','uCoperto','uNebbia','uPioggia','uNeve','uTempesta','uVento','uLampo','uLampoX','uLampoS','uLampoB',
+      'uLato','uT','uTV','uRaf','uAspetto','uPix','uCoperto','uNebbia','uPioggia','uNeve','uManto','uTempesta','uVento','uLampo','uLampoX','uLampoS','uLampoB',
       'uNotteFinta','uLuce','uBuio','uQualita','uColNebbia','uMeteo','uSale','uFuori','uFuoriN','uVetri','uNVetri','uLuciM0','uLuciM1','uLuciW']);
     gl.useProgram(this.p);
     gl.uniform1i(this.u.uImg0, 0); gl.uniform1i(this.u.uImg1, 1); gl.uniform1i(this.u.uDep0, 2); gl.uniform1i(this.u.uDep1, 3); gl.uniform1i(this.u.uImg0b, 4); gl.uniform1i(this.u.uMeteo, 5); gl.uniform1i(this.u.uCielo0, 6); gl.uniform1i(this.u.uCielo1, 7); gl.uniform1i(this.u.uFermo0, 8); gl.uniform1i(this.u.uFermo1, 9); gl.uniform1i(this.u.uVentoT, 10); if (this.u.uAlberiM) gl.uniform1i(this.u.uAlberiM, 11); if (this.u.uRap0) gl.uniform1i(this.u.uRap0, 12); if (this.u.uFiamT) gl.uniform1i(this.u.uFiamT, 13); if (this.u.uIns0) gl.uniform1i(this.u.uIns0, 14); if (this.u.uIns1) gl.uniform1i(this.u.uIns1, 15);
@@ -2357,7 +2387,7 @@ class Vista {
     gl.uniform1f(u.uNebG, f0.aTex && f0.nebG ? 1 : 0);   /* 14/11: la nebbia di giorno sta nel blu della maschera delle chiome */
     gl.uniform1f(u.uHaFermo0, haImg && v0 && f0.fTex ? 1 : 0); gl.uniform1f(u.uHaRap0, haImg && v0 && f0.fTex && f0.rTex && this.unita >= 13 ? 1 : 0); gl.uniform1f(u.uHaFermo1, haImg && v1 && f1.fTex ? 1 : 0);
     gl.uniform1f(u.uT, s.t); gl.uniform1f(u.uTV, tVento); gl.uniform3fv(u.uRaf, raf);
-    for (const k2 of ['Coperto','Nebbia','Pioggia','Neve','Tempesta','Vento','Lampo','LampoX','LampoS','LampoB','NotteFinta','Luce','Buio','Qualita'])
+    for (const k2 of ['Coperto','Nebbia','Pioggia','Neve','Manto','Tempesta','Vento','Lampo','LampoX','LampoS','LampoB','NotteFinta','Luce','Buio','Qualita'])
       gl.uniform1f(u['u' + k2], s[k2.charAt(0).toLowerCase() + k2.slice(1)] || 0);
     gl.uniform3fv(u.uColNebbia, s.colNebbia);
     gl.uniform2fv(u.uSale, s.sale || [0, 0]);
