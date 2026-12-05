@@ -9,7 +9,7 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp
 const leggi = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch(e) { return d; } };
 const scrivi = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) {} };
 const euro = n => (n < .1 ? n.toFixed(3) : n.toFixed(2)).replace('.', ',') + ' $';
-const VERSIONE = '7.12';
+const VERSIONE = '7.13';
 /* 8/11 · l'app si aggiorna da sola (Maurizio: «vedo ancora il quadrato con la doppia finestra»: sul telefono restava la
    versione vecchia anche dopo averla chiusa). Quando torna in primo piano, e ogni 10 minuti, chiede al server quale
    app.js c'è adesso; se è un'altra, ricarica (mai mentre un lavoro AI è in corso) */
@@ -2643,14 +2643,17 @@ const BARD_DOTAZIONE = {
     {id:'d-abbazia', nome:'Abbazia', med:'campana', prompt:'Inside a medieval stone abbey: distant monks chanting softly, long reverb, a bell far away'},
   ],
   musica: [
-    {id:'d-allegra', nome:'Taverna allegra', prompt:'Lively medieval tavern folk tune, lute, fiddle and hand drum, cheerful dance rhythm, instrumental'},
-    {id:'d-viaggio', nome:'In viaggio', prompt:'Adventurous medieval fantasy travel music, lute, recorder and strings, steady walking tempo, hopeful, instrumental'},
-    {id:'d-mistero', nome:'Mistero', prompt:'Mysterious dark fantasy music, low strings, harp, subtle percussion, slow and tense, instrumental'},
-    {id:'d-battaglia', nome:'Battaglia', prompt:'Epic medieval battle music, war drums, horns and strings, fast and intense, instrumental'},
-    {id:'d-notte', nome:'Notte quieta', prompt:'Calm nocturnal medieval music, solo lute and soft wooden flute, gentle and slow, instrumental'},
-    {id:'d-festa', nome:'Festa al castello', prompt:'Festive medieval court music, recorders, lute, tambourine and bagpipe, joyful, instrumental'},
-    {id:'d-malinconia', nome:'Malinconia', prompt:'Melancholic medieval ballad, hurdy-gurdy and lute, slow and sad, instrumental'},
-    {id:'d-sacro', nome:'Sacro', prompt:'Sacred medieval music, slow organ drone, distant bells and soft strings, reverent and calm, instrumental'},
+    /* 5/12 (Maurizio: «anche le musiche sono state ampliate?»): più versioni per ogni brano; la taverna, che suona da sola di giorno
+       e al tramonto, ne ha cinque diverse. Si suonano a giro (js/bard.js, _musica) */
+    {id:'d-allegra', nome:'Taverna allegra', n:5, prompt:'Lively medieval tavern folk tune, lute, fiddle and hand drum, cheerful dance rhythm, instrumental',
+     varia:['', 'A jig led by a fiddle with a frame drum, a little faster', 'A stomping dance on bagpipe and hurdy-gurdy', 'A bouncy, playful melody on recorder and lute', 'A warm, merry tune on cittern and tambourine, mid tempo']},
+    {id:'d-viaggio', n:3, nome:'In viaggio', prompt:'Adventurous medieval fantasy travel music, lute, recorder and strings, steady walking tempo, hopeful, instrumental'},
+    {id:'d-mistero', n:3, nome:'Mistero', prompt:'Mysterious dark fantasy music, low strings, harp, subtle percussion, slow and tense, instrumental'},
+    {id:'d-battaglia', n:3, nome:'Battaglia', prompt:'Epic medieval battle music, war drums, horns and strings, fast and intense, instrumental'},
+    {id:'d-notte', n:3, nome:'Notte quieta', prompt:'Calm nocturnal medieval music, solo lute and soft wooden flute, gentle and slow, instrumental'},
+    {id:'d-festa', n:3, nome:'Festa al castello', prompt:'Festive medieval court music, recorders, lute, tambourine and bagpipe, joyful, instrumental'},
+    {id:'d-malinconia', n:3, nome:'Malinconia', prompt:'Melancholic medieval ballad, hurdy-gurdy and lute, slow and sad, instrumental'},
+    {id:'d-sacro', n:3, nome:'Sacro', prompt:'Sacred medieval music, slow organ drone, distant bells and soft strings, reverent and calm, instrumental'},
   ],
   effetto: [
     {id:'d-porta', nome:'Porta', prompt:'Heavy wooden medieval door slamming shut with iron latch, short reverb'},
@@ -2673,12 +2676,12 @@ const BARD_DOTAZIONE = {
 /* prezzi dell'API di ElevenLabs (novembre 2026): un suono ≈ 0,12 $, la musica ≈ 0,30 $ al minuto */
 const BARD_PREZZO = {suono: .12, minutoMusica: .30}, BARD_MIN_DOTAZIONE = 3;
 const BARD_GRUPPI = [['vita', 'albero', 'Suoni del paesaggio', 'uccelli, grilli, fiume, campane… seguono quello che si vede'],
-  ['sottofondo', 'onda', 'Sottofondi', 'taverna, bosco, castello, mercato, grotta…'], ['musica', 'liuto', 'Musiche', 'otto brani medievali strumentali, 3 minuti l\'uno'],
+  ['sottofondo', 'onda', 'Sottofondi', 'taverna, bosco, castello, mercato, grotta…'], ['musica', 'liuto', 'Musiche', 'otto brani medievali in più versioni (la taverna cinque), 3 minuti l\'uno'],
   ['effetto', 'fulmine', 'Effetti', 'porta, passi, spade, magia, scrigno…']];
 const dotazioneDi = g => g === 'vita' ? BARD_VITA : BARD_DOTAZIONE[g];
 /* quante registrazioni per suono: quelle del paesaggio le dice il catalogo, i sottofondi 2, gli effetti 3, la musica 1 */
 const BARD_N = {sottofondo: 2, effetto: 3, musica: 1};
-const quanteDi = (g, x) => g === 'vita' ? (x.n || 1) : BARD_N[g];
+const quanteDi = (g, x) => g === 'vita' ? (x.n || 1) : (x.n || BARD_N[g]);
 /* le registrazioni che mancano: [{x, k}] */
 const mancaDi = g => dotazioneDi(g).flatMap(x => Array.from({length: quanteDi(g, x)}, (_, i) => ({x, k: i + 1})))
   .filter(({x, k}) => !bardLib.some(y => y.tipo === g && y.base === x.id && y.k === k));
@@ -2783,10 +2786,12 @@ function apriPrepara(){
   if (!bardScelti) bardScelti = new Set(BARD_GRUPPI.map(g => g[0]).filter(g => mancaDi(g).length));
   const righe = BARD_GRUPPI.map(([g, med, nome, sotto]) => { const n = mancaDi(g).length, tutti = tutteDi(g).length;
     return {g, med, nome, sotto, n: n || tutti, rifai: !n}; });
+  crediti11().then(c => { const el = $('#crediti11'); if (el) el.textContent = c ? `Crediti ElevenLabs rimasti: ${c.resto.toLocaleString('it-IT')} di ${c.limite.toLocaleString('it-IT')}${c.rinnovo ? ' · si rinnovano il ' + c.rinnovo.toLocaleDateString('it-IT') : ''}` : ''; });
   const tot = righe.filter(x => bardScelti.has(x.g)).reduce((a, x) => a + prezzoDi(x.g, x.n), 0);
   apriFoglio(`<h3 class="foglio-titolo">Prepara i suoni</h3>
     <p class="nota" style="margin-top:0">Li genera l'AI una volta sola con la tua chiave ElevenLabs e restano nella stanza: li sentono il TV, i telefoni e DMaster.</p>
-    <div class="pannello" style="padding:2px 14px">${righe.map(x => `<div class="interruttore" role="switch" tabindex="0" data-fai="bardSceglie" data-v="${x.g}" aria-checked="${bardScelti.has(x.g)}"><span class="tondo" style="display:block;border-radius:999px;line-height:0">${medaglione(x.med, 40)}</span><span><b>${esc(x.nome)} · ${x.n} registrazioni${x.rifai ? ' (le rifaccio)' : ''}</b><small>${esc(x.sotto)} · ≈ ${euro(prezzoDi(x.g, x.n))}</small></span><i class="levetta"></i></div>`).join('')}</div>
+    <p class="nota" id="crediti11" style="margin-top:0"></p>
+    <div class="pannello" style="padding:2px 14px">${righe.map(x => `<div class="interruttore" role="switch" tabindex="0" data-fai="bardSceglie" data-v="${x.g}" aria-checked="${bardScelti.has(x.g)}"><span class="tondo" style="display:block;border-radius:999px;line-height:0">${medaglione(x.med, 40)}</span><span><b>${esc(x.nome)} · ${x.n} registrazioni${x.rifai ? ' (le rifaccio tutte: prendono il posto di quelle di adesso)' : ''}</b><small>${esc(x.sotto)} · ≈ ${euro(prezzoDi(x.g, x.n))}</small></span><i class="levetta"></i></div>`).join('')}</div>
     ${imp.chiavi.elevenlabs ? `<button class="btn oro piena" style="margin-top:14px" data-fai="bardPreparaVia"${tot ? '' : ' disabled'}>${icona('scintilla', 18)}Avvia · ≈ ${euro(tot)}</button>`
       : `<div class="problema fisso" style="margin-top:14px">${icona('chiave', 20)}<div><b>Manca la chiave ElevenLabs</b><span>Mettila in Impostazioni → AI e chiavi, poi torna qui.</span></div></div>`}
     <p class="nota">Prezzi dell'API di ElevenLabs: con un abbonamento si scalano i crediti del piano. Una musica richiede circa un minuto, un suono pochi secondi: tieni l'app aperta finché non ho finito.</p>
@@ -2802,13 +2807,14 @@ async function preparaVia(){
   try {
     await conLavoro('bardPrepara', async L => {
       let fatti = 0, fermo = null;
+      { const c = await crediti11(); passo('crediti', 'fatto', c ? `ElevenLabs: ${c.resto.toLocaleString('it-IT')} crediti rimasti di ${c.limite.toLocaleString('it-IT')}${c.rinnovo ? ' (si rinnovano il ' + c.rinnovo.toLocaleDateString('it-IT') + ')' : ''} · da fare ${lista.length}` : `Da fare ${lista.length} (crediti ElevenLabs non letti)`); }
       const uno = async ({g, x, k: nv}) => {
         if (fermo) return;
         const tot = quanteDi(g, x), k = g + ':' + x.id + ':' + nv, nome = x.nome + (tot > 1 ? ' · ' + nv + ' di ' + tot : '');
         passo(k, 'ora', nome + '…');
         try {
           const tipo = g === 'vita' ? (x.modo === 'letto' ? 'sottofondo' : 'effetto') : g;
-          const prompt = g === 'vita' ? bardPromptVita(x, nv) : x.prompt + (VARIA_GEN[nv - 1] || '');
+          const prompt = g === 'vita' ? bardPromptVita(x, nv) : x.varia && x.varia[nv - 1] ? x.prompt + '. ' + x.varia[nv - 1] : x.prompt + (VARIA_GEN[nv - 1] || '');
           const blob = await generaBuono(tipo, prompt, g === 'musica' ? {minuti: BARD_MIN_DOTAZIONE} : {});
           await bardSalvaFile(bardNomeFile(g, x.id + '-v' + nv, x.nome, 'mp3'), blob, 'audio/mpeg');
           risolto('ElevenLabs'); fatti++; L.av = fatti / lista.length * 100;
@@ -2824,16 +2830,27 @@ async function preparaVia(){
       for (const y of musiche) await uno(y);
       passo('fine', 'ora', 'Rileggo la libreria…');
       await caricaBard(); mandaBard({}, false);
-      passo('fine', fermo ? 'errore' : 'fatto', fermo ? `Fatti ${fatti} su ${lista.length}: ${fermo.message}` : `Fatti ${fatti} su ${lista.length}: sono nella stanza`);
+      passo('fine', fermo ? 'errore' : 'fatto', fermo ? `Fatti ${fatti} su ${lista.length}: ${fermo.message}${fermo.tipo === 'credito' ? '. Ricarica i crediti su elevenlabs.io e premi di nuovo Avvia: faccio solo quelli che mancano' : ''}` : `Fatti ${fatti} su ${lista.length}: sono nella stanza`);
       if (fermo) throw fermo;
     });
   } finally { clearInterval(t); rapportoLavoro(); bardScelti = null; if (scheda === 'bard' || scheda === 'impostazioni') disegnaBard(); }
 }
 
 /* ── generare con l'AI (ElevenLabs, con la chiave messa nelle Impostazioni) ── */
+/* ⚠ 5/12 (Maurizio, «Prepara i suoni» fermo a 30 su 118 con «chiave non valida»): ElevenLabs, a crediti finiti, risponde 401
+   come per una chiave sbagliata, con «quota_exceeded» nel testo. Prima si guarda il testo */
 function erroreAI(chi, status, testo){
-  const e = new Error(`${chi}: ${status === 401 ? 'chiave non valida' : status === 402 || /quota|credit/i.test(testo) ? 'crediti finiti' : testo.slice(0, 160) || 'errore ' + status}`);
-  e.tipo = status === 401 ? 'chiave' : status === 402 || /quota|credit/i.test(testo) ? 'credito' : ''; e.chi = chi; return e;
+  const credito = status === 402 || /quota|credit|insufficient|exceed/i.test(testo), chiave = !credito && status === 401;
+  const e = new Error(`${chi}: ${credito ? 'crediti finiti' : chiave ? 'chiave non valida' : testo.slice(0, 160) || 'errore ' + status}`);
+  e.tipo = credito ? 'credito' : chiave ? 'chiave' : ''; e.chi = chi; return e;
+}
+/* 5/12 · i crediti ElevenLabs rimasti (null se non si sa) */
+async function crediti11(){
+  try {
+    const r = await fetch('https://api.elevenlabs.io/v1/user/subscription', {headers: {'xi-api-key': imp.chiavi.elevenlabs}});
+    if (!r.ok) return null; const j = await r.json();
+    return {resto: Math.max(0, (j.character_limit || 0) - (j.character_count || 0)), limite: j.character_limit || 0, rinnovo: j.next_character_count_reset_unix ? new Date(j.next_character_count_reset_unix * 1000) : null};
+  } catch(e) { return null; }
 }
 async function inInglese(testo, tipo){
   if (!imp.chiavi.openai) return testo;
@@ -3108,7 +3125,7 @@ const AZIONI = {
   conATerra: v => { comando({azione: 'aTerra', id: foglioAperto && foglioAperto.nemico, giu: v === '1'}); chiudiFoglio(); },
   bardPrepara: () => { bardScelti = null; apriPrepara(); },
   bardSceglie: v => { if (!bardScelti) bardScelti = new Set(); bardScelti.has(v) ? bardScelti.delete(v) : bardScelti.add(v); apriPrepara(); },
-  bardPreparaVia: () => preparaVia(),
+  bardPreparaVia: v => { if (v && LAVORATORE) bardScelti = new Set(String(v).split(',').filter(Boolean)); return preparaVia(); },
   /* 3/12 · le scene */
   scena: v => { const a = sceneDi(v); if (a) applicaScena(a); },
   scenaNuova: () => apriSalvaScena(),
@@ -3526,7 +3543,7 @@ document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === 
 const Ally = (() => {
   const BANCO = SUPABASE_URL + '/storage/v1/object/dmaster-media/finestre/banco/';
   const BANCO_PUB = SUPABASE_URL + '/storage/v1/object/public/dmaster-media/finestre/banco/';
-  const FA = new Set(['bozzeVia', 'clipVia', 'rifaiOreVia', 'creaRichiestaVia', 'rifaiAnimVia', 'aggiornaVia', 'bozzaCoppiaVia']);
+  const FA = new Set(['bozzeVia', 'clipVia', 'rifaiOreVia', 'creaRichiestaVia', 'rifaiAnimVia', 'aggiornaVia', 'bozzaCoppiaVia', 'bardPreparaVia']);   /* 5/12: anche i suoni (Maurizio: «sposta il completamento su Ally») */
   const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
   const da64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
   const scriviB = (nome, obj) => fetch(BANCO + nome, {method: 'POST', headers: {apikey: SUPABASE_CHIAVE_PUBBLICA, Authorization: 'Bearer ' + SUPABASE_CHIAVE_PUBBLICA, 'Content-Type': 'image/png', 'x-upsert': 'true'}, body: JSON.stringify(obj)});
@@ -3575,6 +3592,7 @@ const Ally = (() => {
     if (lavoro && !lavoro.finito){ rapportoLavoro({messaggio: 'la Ally sta già lavorando: tocco ignorato'}); return; }
     if (foglioAperto) chiudiFoglio();
     await richiestaInRete();
+    if (a.fai === 'bardPreparaVia') await caricaBard();   /* i suoni: la libreria di adesso, per fare solo quelli che mancano */
     if (a.chiave && (!richiestaUltima || richiestaUltima.chiave !== a.chiave)){ rapportoLavoro({messaggio: 'la richiesta è cambiata: tocco ignorato', voluta: a.chiave}); return; }
     const f = AZIONI[a.fai]; if (!f || !FA.has(a.fai)){ rapportoLavoro({messaggio: 'azione sconosciuta: ' + a.fai}); return; }
     rapportoLavoro({messaggio: 'avviato sulla Ally'}); battito();
@@ -3589,20 +3607,21 @@ const Ally = (() => {
   }
   /* ── il telefono ── */
   async function avvia(fai, v, b){
-    const s = await leggiB('ally-lavoratore.json');
+    const s = await leggiB('ally-lavoratore.json'), suoni = fai === 'bardPreparaVia';
+    if (suoni) v = [...(bardScelti || [])].join(',');   /* i gruppi scelti nel foglio */
     const fallo = () => { const f = AZIONI[fai]; if (f) f(v, b); };
     if (!viva(s)){ avviso('La Ally non risponde: lo faccio qui sul telefono (tieni l\'app aperta)', true); return fallo(); }
-    if (!s.chiavi || !(s.chiavi.openai || s.chiavi.google)){ avviso('Alla Ally mancano le chiavi: Impostazioni → AI e chiavi → Manda le chiavi alla Ally', true); return; }
-    const r = await leggiB('richiesta-telefono.json'), d = r ? Object.values(r).find(x => x && x.chiave) : null;
+    if (!s.chiavi || !(suoni ? s.chiavi.elevenlabs : s.chiavi.openai || s.chiavi.google)){ avviso('Alla Ally mancano le chiavi: Impostazioni → AI e chiavi → Manda le chiavi alla Ally', true); return; }
+    const r = suoni ? null : await leggiB('richiesta-telefono.json'), d = r ? Object.values(r).find(x => x && x.chiave) : null;
     const st = await leggiB('lavoro-telefono.json');
-    if (d && st && st.chi === 'ally' && st.chiave === d.chiave && st.lavoro && !st.finito && viva(st)){ avviso('La Ally ci sta già lavorando'); return; }
+    if (st && st.chi === 'ally' && st.lavoro && !st.finito && viva(st) && (suoni || (d && st.chiave === d.chiave))){ avviso('La Ally ci sta già lavorando'); return; }
     try {
       const id = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random());
       const ok = await scriviB('avvia-ally.json', {id, fai, v: v || null, chiave: d ? d.chiave : null, quando: new Date().toISOString(), da: nomeTelefono()});
       if (!ok.ok) throw new Error('rete ' + ok.status);
       if (b) b.hidden = true;
       const lf = document.querySelector('#lavoroFoglio');
-      if (lf) lf.innerHTML = `<p class="nota" style="margin-top:12px"><b>Avviato sulla Ally.</b> Puoi chiudere l'app: quando hai finito lo vedi riaprendola, o te lo dice Claude.</p>`;
+      if (lf) lf.innerHTML = `<p class="nota" style="margin-top:12px"><b>Avviato sulla Ally.</b> Puoi chiudere l'app: quando hai finito lo vedi riaprendola, o te lo dice Claude.</p><button class="btn piena" style="margin-top:10px" data-fai="apriLavori">${icona('pennello', 18)}Segui l'avanzamento</button>`;
       avviso('Avviato sulla Ally: puoi chiudere l\'app');
     } catch(e) { avviso('Non riesco a scrivere alla Ally: lo faccio qui sul telefono', true); fallo(); }
   }

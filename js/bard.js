@@ -534,7 +534,9 @@ class LettoreBard {
     const i = Math.max(0, Math.min(m.brani.length - 1, m.i || 0)), b = m.brani[i];
     if (!this.branoOra || this.branoOra.id !== b.id){
       this.branoOra = {id: b.id, i};
-      this.el.src = b.url; this.el.currentTime = 0;
+      /* 5/12 · un brano ha più versioni (la taverna cinque): ogni volta che riparte se ne prende un'altra, mai la stessa di fila */
+      const vv = this._lista(b.varianti).length ? this._lista(b.varianti) : [b.url];
+      this.el.src = vv[this._aCaso('m:' + b.id, vv.length)]; this.el.currentTime = 0;
       this.quandoCambia({musica: {i, id: b.id, titolo: b.titolo}});
     }
     if (this.el.paused) this.el.play().catch(e => console.warn('[bard] la musica non parte:', e.message));
