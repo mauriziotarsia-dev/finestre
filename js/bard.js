@@ -19,6 +19,7 @@ const BARD_PRED = {rev:0, dove:'stanza', audio:true, tempo:{acceso:true, volume:
      cortissima. Il ritardo: premi (o dici la parola) prima della battuta, e il suono cade lì */
   dissolvenze:{sotto:{entrata:1500, uscita:1500, ritardo:0}, effetti:{entrata:60, ritardo:0}}};
 /* le famiglie che possono uscire da casse diverse (6/12) */
+const BARD_RESPIRO_RIPOSO = 5 * 60000, BARD_RESPIRO_OGNI = 60000;
 const BARD_FAMIGLIE_USCITA = {musica: ['musica'], ambiente: ['sottofondo', 'tempo', 'vita'], effetti: ['effetti']};
 const bardDis = (st, f) => Object.assign({}, BARD_PRED.dissolvenze[f], ((st && st.dissolvenze) || {})[f] || {});
 /* 3/12 · due interruttori nell'app (Maurizio: «accendere e spegnere sia BGM che SFX»): musica.acceso e ambiente (suoni del
@@ -300,6 +301,38 @@ class LettoreBard {
     if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
     return this.ctx;
   }
+  /* 6/12 · IL RESPIRO (Maurizio: «per non far disconnettere le casse dopo un po' di inattività avevamo messo funzione che ogni
+     X minuti mandava un segnale impercettibile alle casse»). È quello di D20 Sound Master 2.0, portato in DMaster
+     (src/lib/serata/respiro.js, riordino-110): dopo un po' di silenzio una cassa Bluetooth (e Windows) si addormenta, e il
+     suono dopo arriva tagliato o in ritardo. Un soffio di rumore a 1e-4 (≈ -80 dB, inudibile) di due decimi di secondo,
+     una volta al minuto, su ogni uscita che tace da più di BARD_RESPIRO_RIPOSO. Uscita per uscita: con l'uscita divisa
+     (musica sulla cassa, effetti sul TV) la cassa degli effetti tace anche quando il TV suona.
+     Più corto che in DMaster (5 minuti invece di 15): certe casse dormono già dopo 10, e il soffio non costa niente */
+  _respiro(){
+    const ora = Date.now();
+    if (ora - (this._respiroIl || 0) < BARD_RESPIRO_OGNI) return;
+    this._respiroIl = ora;
+    const vive = this._uv || (this._uv = {musica: ora, ambiente: ora, effetti: ora});
+    const p = this.mp[this.mpOra];
+    if (p && !p.el.paused) vive.musica = ora;
+    if (['sottofondo', 'tempo', 'vita'].some(k => this.canali[k] && this.canali[k].gain.value > .001) && Object.keys(this.strati).length) vive.ambiente = ora;
+    if (ora - (this._ultimoEffetto || 0) < 15000) vive.effetti = ora;
+    /* le famiglie raccolte per uscita: un'uscita respira se tutte le sue famiglie tacciono da troppo */
+    const uscite = new Map();
+    for (const f of Object.keys(BARD_FAMIGLIE_USCITA)){
+      const u = this.usc && this.usc[f], dest = u && u.attiva ? u.msd : this.master;
+      uscite.set(dest, Math.max(uscite.get(dest) || 0, vive[f]));
+    }
+    for (const [dest, ultimo] of uscite) if (ora - ultimo > BARD_RESPIRO_RIPOSO) this._soffia(dest);
+  }
+  _soffia(dest){
+    try {
+      const x = this.ctx, n = Math.floor(x.sampleRate * .2), b = x.createBuffer(1, n, x.sampleRate), d = b.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * 1e-4;
+      const s = x.createBufferSource(); s.buffer = b; s.connect(dest); s.start();
+      this.respiri = (this.respiri || 0) + 1;
+    } catch(e) {}
+  }
   /** l'uscita audio (le casse del TV, una JBL…): l'id del browser; se non c'è più, l'uscita predefinita del sistema */
   async uscita(id){ return this.uscite(Object.assign({}, this.usciteOra || {}, {tutto: id || ''})); }
   /* 6/12 · L'USCITA DIVISA PER FAMIGLIA (Maurizio: «anche uscita audio possiamo dividerla… ho anche casse esterne bluetooth
@@ -501,6 +534,7 @@ class LettoreBard {
     return true;
   }
   _ogniTanto(){
+    if (this.ctx && this.qui) this._respiro();   /* anche con i Suoni spenti: il primo suono dopo deve arrivare intero */
     if (!this.attivo || !this.ctx) return;
     /* i suoni del paesaggio: l'ora vera cambia da sola; i colpi arrivano a intervalli casuali */
     { const ora = this._oraScena();
@@ -544,6 +578,7 @@ class LettoreBard {
     const urls = this._lista(varianti && varianti.length ? varianti : url);
     if (!this.attivo || !urls.length) return;
     const i = this._aCaso('e:' + id, urls.length), d = bardDis(this.stato, 'effetti');
+    this._ultimoEffetto = Date.now();
     this._colpo('e:' + id + ':' + i, urls[i], 1, 'effetti', Math.max(0, d.ritardo) / 1000, null, 0, .97 + Math.random() * .06, Math.max(0, d.entrata) / 1000);
   }
 
