@@ -31,7 +31,7 @@
 <script src="../js/vista.js?v=6.27"></script>
 <script src="../js/inseguitore.js?v=5"></script>
 <script src="../js/uccelli.js?v=10"></script>
-<script src="../js/bard.js?v=21"></script>
+<script src="../js/bard.js?v=22"></script>
 <script src="../js/meteo.js?v=1"></script>
 <script src="../js/libreria.js?v=2.16"></script>
 <script>
@@ -579,14 +579,19 @@ async function leggiCasse(){
     if (q.get('uscite') === '1' && !d.some(x => x.kind === 'audiooutput' && x.label)){
       try { const m = await navigator.mediaDevices.getUserMedia({audio: true}); m.getTracks().forEach(t => t.stop()); d = await navigator.mediaDevices.enumerateDevices(); } catch(e) {}
     }
-    casse = d.filter(x => x.kind === 'audiooutput' && x.deviceId !== 'default' && x.deviceId !== 'communications').map(x => ({id: x.deviceId, nome: x.label || 'Uscita audio'}));
+    casse = d.filter(x => x.kind === 'audiooutput' && x.deviceId !== 'default' && x.deviceId !== 'communications').map((x, i) => ({id: x.deviceId, nome: x.label || 'Uscita audio ' + (i + 1)}));
   } catch(e) { casse = []; }
   applicaUscita();
 }
+/* 6/12 · e per famiglia (stato.usciteTv {musica, ambiente, effetti}: la musica sulla cassa Bluetooth, gli effetti sul TV…) */
+let usciteFatte = '';
 function applicaUscita(){
   if (!bard) return;
-  const u = bard.stato.uscitaTv, c = u && (casse.find(x => x.id === u.id) || casse.find(x => x.nome === u.nome));
-  bard.uscita(c ? c.id : '');
+  const trova = u => { const c = u && (casse.find(x => x.id === u.id) || casse.find(x => x.nome === u.nome)); return c ? c.id : ''; };
+  const s = bard.stato, us = s.usciteTv || {};
+  const m = {tutto: trova(s.uscitaTv), musica: trova(us.musica), ambiente: trova(us.ambiente), effetti: trova(us.effetti)};
+  const k = JSON.stringify(m) + casse.length; if (k === usciteFatte) return;
+  usciteFatte = k; bard.uscite(m).then(ok => { if (!ok) usciteFatte = ''; });
 }
 /* ⚠ 9/11 · L'ULTIMA SCENA ANCHE IN RETE (scambio Ally/G10: tutti e due neri dopo il riavvio). Edge in modalità chiosco apre
    sempre una finestra InPrivate, che a ogni riavvio dimentica la scena salvata; se ripartono tutti gli schermi insieme
@@ -653,7 +658,7 @@ if (casa && !anteprima && !spettatore) setInterval(() => {
     if (q > (scena.quando || 0) + 1000 && (d.dati.immagini || d.dati.yt)){ console.info('scena più nuova dalla rete'); daRete = true; try { applica(d.dati); } finally { daRete = false; } }
   });
 }, 45000);
-if (bard){ leggiCasse(); navigator.mediaDevices && navigator.mediaDevices.addEventListener && navigator.mediaDevices.addEventListener('devicechange', () => setTimeout(leggiCasse, 800)); }
+if (bard){ leggiCasse(); navigator.mediaDevices && navigator.mediaDevices.addEventListener && navigator.mediaDevices.addEventListener('devicechange', () => { usciteFatte = ''; setTimeout(leggiCasse, 800); }); }   /* 6/12: anche una cassa Bluetooth che si accende o si spegne */
 function intensitaLampo(ora){
   if (!lampo) return 0;
   const dt = ora - lampo.t;

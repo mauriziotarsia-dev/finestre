@@ -18,6 +18,8 @@ const BARD_PRED = {rev:0, dove:'stanza', audio:true, tempo:{acceso:true, volume:
      sottofondo (salgono e scendono piano, e un brano nuovo sfuma nel vecchio); «effetti» = un colpo deve colpire, salita
      cortissima. Il ritardo: premi (o dici la parola) prima della battuta, e il suono cade lì */
   dissolvenze:{sotto:{entrata:1500, uscita:1500, ritardo:0}, effetti:{entrata:60, ritardo:0}}};
+/* le famiglie che possono uscire da casse diverse (6/12) */
+const BARD_FAMIGLIE_USCITA = {musica: ['musica'], ambiente: ['sottofondo', 'tempo', 'vita'], effetti: ['effetti']};
 const bardDis = (st, f) => Object.assign({}, BARD_PRED.dissolvenze[f], ((st && st.dissolvenze) || {})[f] || {});
 /* 3/12 · due interruttori nell'app (Maurizio: «accendere e spegnere sia BGM che SFX»): musica.acceso e ambiente (suoni del
    paesaggio, del tempo e sottofondo insieme). «audio» spegne tutto, anche gli effetti */
@@ -299,18 +301,41 @@ class LettoreBard {
     return this.ctx;
   }
   /** l'uscita audio (le casse del TV, una JBL…): l'id del browser; se non c'è più, l'uscita predefinita del sistema */
-  async uscita(id){
-    this.idUscita = id || '';
+  async uscita(id){ return this.uscite(Object.assign({}, this.usciteOra || {}, {tutto: id || ''})); }
+  /* 6/12 · L'USCITA DIVISA PER FAMIGLIA (Maurizio: «anche uscita audio possiamo dividerla… ho anche casse esterne bluetooth
+     da abbinare»; in DMaster è in SonoroImpostazioni, riordino-45). {tutto, musica, ambiente, effetti}: id delle casse del
+     browser, '' = come «tutto». Una famiglia che va altrove esce dal contesto audio in un MediaStream suonato da un <audio>
+     con setSinkId (Chromium; su Safari e Firefox non c'è). Le dissolvenze e i volumi restano quelli: si sposta solo dove esce */
+  async uscite(m = {}){
     const x = this._ctx(); if (!x) return false;
-    try {
-      if (x.setSinkId) await x.setSinkId(this.idUscita);
-      for (const p of this.mp) if (p && p.el.setSinkId) await p.el.setSinkId(this.idUscita);
-      return true;
-    } catch(e) { console.warn('[bard] uscita', e.message); try { if (x.setSinkId) await x.setSinkId(''); } catch(e2) {} return false; }
+    this.usciteOra = Object.assign({}, m);
+    let ok = true;
+    this.idUscita = m.tutto || '';
+    try { if (x.setSinkId && (x.sinkId || '') !== this.idUscita) await x.setSinkId(this.idUscita); }
+    catch(e) { ok = false; console.warn('[bard] uscita', e.message); this.idUscita = ''; try { if (x.setSinkId) await x.setSinkId(''); } catch(e2) {} }
+    this.usc = this.usc || {};
+    for (const [f, ks] of Object.entries(BARD_FAMIGLIE_USCITA)){
+      const id = m[f] && m[f] !== this.idUscita ? m[f] : '';
+      let dest = this.master, u = this.usc[f];
+      if (id){
+        try {
+          if (!u){ const msd = x.createMediaStreamDestination(), el = new Audio(); el.srcObject = msd.stream; el.autoplay = true; u = this.usc[f] = {msd, el, id: ''}; }
+          if (u.id !== id){ await u.el.setSinkId(id); u.id = id; }
+          u.el.play().catch(() => {}); dest = u.msd;
+        } catch(e) { ok = false; console.warn('[bard] uscita', f, e.message); dest = this.master; }
+      } else if (u){ try { u.el.pause(); } catch(e) {} }
+      if (u) u.attiva = dest !== this.master;
+      for (const k of ks){
+        const n = k === 'tempo' && this.filtroTempo ? this.filtroTempo : this.canali[k];
+        if (n._dest === dest) continue;
+        try { n.disconnect(); } catch(e) {} n.connect(dest); n._dest = dest;
+      }
+    }
+    return ok;
   }
   /** da chiamare a un tocco (sul telefono il browser non fa suonare prima) */
   get el(){ const p = this.mp && this.mp[this.mpOra]; return p ? p.el : null; }
-  sblocca(){ const x = this._ctx(); if (x && this.el) this.el.play && this.qui && !this.muto && this.stato.musica && this.stato.musica.acceso && this.el.play().catch(() => {}); return x ? x.state : 'nessuno'; }
+  sblocca(){ for (const u of Object.values(this.usc || {})) if (u.attiva) u.el.play().catch(() => {}); const x = this._ctx(); if (x && this.el) this.el.play && this.qui && !this.muto && this.stato.musica && this.stato.musica.acceso && this.el.play().catch(() => {}); return x ? x.state : 'nessuno'; }
   get attivo(){ return this.qui && !this.muto && this.stato.audio !== false; }   /* 2/12: «audio» = il tasto Suoni di Illusionist */
   async _carica(chiave, url){
     if (this.buffer.has(chiave)) return this.buffer.get(chiave);

@@ -9,7 +9,7 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp
 const leggi = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch(e) { return d; } };
 const scrivi = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) {} };
 const euro = n => (n < .1 ? n.toFixed(3) : n.toFixed(2)).replace('.', ',') + ' $';
-const VERSIONE = '7.17';
+const VERSIONE = '7.18';
 /* 8/11 · l'app si aggiorna da sola (Maurizio: «vedo ancora il quadrato con la doppia finestra»: sul telefono restava la
    versione vecchia anche dopo averla chiusa). Quando torna in primo piano, e ogni 10 minuti, chiede al server quale
    app.js c'è adesso; se è un'altra, ricarica (mai mentre un lavoro AI è in corso) */
@@ -3193,6 +3193,16 @@ async function generaBard(){
 function campoChiave(id, nome, segnaposto, valore, nota){
   return `<label class="campo"><span>${esc(nome)}</span><div class="chiave"><input id="${id}" type="password" autocomplete="off" spellcheck="false" placeholder="${esc(segnaposto)}" value="${esc(valore)}"><button type="button" data-fai="vediChiave" data-v="${id}" aria-label="Mostra">${icona('occhio', 18)}</button></div></label>${nota ? '<p class="nota" style="margin-top:-4px">' + nota + '</p>' : ''}`;
 }
+/* 6/12 · l'uscita divisa per famiglia (Maurizio: «anche uscita audio possiamo dividerla… ho anche casse esterne bluetooth»):
+   musica, ambiente (sottofondo, tempo, paesaggio) ed effetti possono uscire da casse diverse del TV; vuoto = come sopra */
+const FAMIGLIE_USCITA = [['musica', 'nota', 'Musica'], ['ambiente', 'onda', 'Ambiente (sottofondo, tempo, paesaggio)'], ['effetti', 'fulmine', 'Effetti']];
+function usciteDivise(){
+  const us = bardStato.usciteTv || {}, divise = FAMIGLIE_USCITA.some(([f]) => us[f]);
+  return `<details class="pannello" style="margin-top:4px"${divise ? ' open' : ''}><summary class="nota" style="margin:0;cursor:pointer"><b>Dividi per famiglia</b>${divise ? '' : ' · tutto dalla stessa'}</summary>
+    ${FAMIGLIE_USCITA.map(([f, , nome]) => `<label class="campo" style="margin-top:10px"><span>${esc(nome)}</span><select data-cambia="bardUscitaFam" data-v="${f}">
+      <option value="">Come sopra</option>${bardCasse.map(c => `<option value="${esc(c.id)}"${us[f] && us[f].id === c.id ? ' selected' : ''}>${esc(c.nome)}</option>`).join('')}</select></label>`).join('')}
+    <p class="nota" style="margin:4px 0 0">Una cassa Bluetooth arriva un po' in ritardo (un quarto di secondo circa): va benissimo per musica e ambiente, per gli effetti meglio le casse del TV.</p></details>`;
+}
 /* 6/12 · le dissolvenze di DMaster (SonoroImpostazioni, riordino-45), per famiglia: si decidono una volta, non durante la serata */
 const msDis = v => v ? (v / 1000).toFixed(v < 1000 ? 2 : 1).replace('.', ',') + ' s' : 'subito';
 function pannelloDissolvenze(){
@@ -3261,8 +3271,8 @@ function disegnaImpostazioni(){
       ${suonoQui() ? '' : `<label class="campo" style="margin-top:12px"><span>Uscita del TV</span><select data-cambia="bardUscita">
         <option value="">Quella di Windows (di solito le casse del TV)</option>
         ${bardCasse.map(c => `<option value="${esc(c.id)}"${(bardStato.uscitaTv && bardStato.uscitaTv.id === c.id) ? ' selected' : ''}>${esc(c.nome)}</option>`).join('')}</select></label>
-        ${bardCasse.length ? '' : '<p class="nota" style="margin-top:-4px">Il TV non ha ancora detto quali casse vede: succede dopo l\'installatore aggiornato sul G10, con la JBL già abbinata in Bluetooth.</p>'}`}
-      <p class="nota">${suonoQui() ? 'Suona da qui: dall\'altoparlante o da una cassa collegata al telefono. Tieni l\'app aperta e lo schermo acceso, se no il telefono smette di suonare.' : 'Suona il G10 del TV: dalle casse del TV o da una cassa Bluetooth abbinata al G10. Puoi bloccare il telefono.'} Durante una serata i suoni li fa DMaster dal portatile.</p>
+        ${bardCasse.length ? usciteDivise() : '<p class="nota" style="margin-top:-4px">Il TV non ha ancora detto quali casse vede: riaccendi la pagina del TV (Ricarica gli schermi) dopo aver abbinato la cassa.</p>'}`}
+      <p class="nota">${suonoQui() ? 'Suona da qui: dall\'altoparlante o da una cassa collegata al telefono. Tieni l\'app aperta e lo schermo acceso, se no il telefono smette di suonare.' : 'Suona il TV (la Ally): dalle casse del TV o da una cassa Bluetooth abbinata alla Ally (Impostazioni di Windows → Bluetooth e dispositivi → Aggiungi dispositivo). Puoi bloccare il telefono.'} Durante una serata i suoni li fa DMaster dal portatile.</p>
       ${pannelloDissolvenze()}
       ${suoniDellaStanza()}`)}
     ${gruppoMemoria()}
@@ -3780,6 +3790,9 @@ document.addEventListener('click', e => {
 /* la stanza di questo telefono (31/10): si cambia e si riparte da lì */
 document.addEventListener('change', e => {
   if (e.target.matches('[data-cambia="bardUscita"]')){ const c = bardCasse.find(x => x.id === e.target.value); mandaBard({uscitaTv: c ? {id: c.id, nome: c.nome} : null}); avviso(c ? 'Il TV suona da: ' + c.nome : 'Il TV suona dall\'uscita di Windows'); return; }
+  if (e.target.matches('[data-cambia="bardUscitaFam"]')){ const f = e.target.dataset.v, c = bardCasse.find(x => x.id === e.target.value);
+    const us = Object.assign({}, bardStato.usciteTv || {}); if (c) us[f] = {id: c.id, nome: c.nome}; else delete us[f];
+    mandaBard({usciteTv: us}); avviso((FAMIGLIE_USCITA.find(x => x[0] === f) || [,,f])[2] + ': ' + (c ? c.nome : 'come sopra')); return; }
   if (e.target.matches('[data-cambia="luciMappa"]')){ LuciVere.cambiaMappa(e.target.dataset.g, e.target.value); return; }
   if (e.target.matches('[data-cambia="accStanza"]') && e.target.value && (!casaPrivata || e.target.value !== casaPrivata.id)){ scrivi('atm-stanza', e.target.value); location.reload(); }
 });
