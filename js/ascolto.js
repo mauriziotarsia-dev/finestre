@@ -41,7 +41,7 @@ function ascoltoIndice(voci){
 }
 const ascoltoVale = seq => (seq.length > 1 ? 200 : 0) + seq.join(' ').length;
 /* cosa scatta se la frase finisce qui (le parole dette, l'ultima è quella appena chiusa) */
-function ascoltoScatta(dette, indice, tolleranza){
+function ascoltoScatta(dette, indice, tolleranza, dopo){
   if (!indice || !indice.size || !dette.length) return null;
   let meglio = null;
   const prova = (inizio, seqs, monca) => {
@@ -63,6 +63,12 @@ function ascoltoScatta(dette, indice, tolleranza){
     if (testa.length <= 3) continue;
     for (let n = 1; n <= max; n++){ const i = dette.length - n; if (dette[i] === testa.slice(1)) prova(i, c, true); }
   }
+  /* 6/12 · se la parola dopo continua una chiave più lunga («taverna» → «taverna deserta»), non scatta la corta: tocca alla
+     lunga, al giro dopo. In DMaster la corta partiva lo stesso, perché quando si giudica «taverna» la frase non è finita */
+  if (meglio && dopo){
+    const lunghe = indice.get(meglio.seq[0]) || [];
+    if (lunghe.some(e => e.seq.length > meglio.seq.length && meglio.seq.every((w, k) => e.seq[k] === w) && e.seq[meglio.seq.length] === dopo)) return null;
+  }
   return meglio;
 }
 
@@ -71,7 +77,7 @@ const ascoltoDisponibile = () => !!(window.SpeechRecognition || window.webkitSpe
 function ascoltoApri({lang = 'it-IT', onTesto, onGuaio}){
   const Cls = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!Cls){ onGuaio && onGuaio('non-disponibile'); return {ferma(){}}; }
-  let rec = null, chiuso = false, riarmatoA = 0, nuova = null;
+  let rec = null, chiuso = false, riarmatoA = 0, nuova = null, riarmi = 0;
   function avvia(){
     if (chiuso) return;
     try {
@@ -87,13 +93,13 @@ function ascoltoApri({lang = 'it-IT', onTesto, onGuaio}){
         onGuaio && onGuaio(e);
         if (e === 'not-allowed' || e === 'audio-capture' || e === 'service-not-allowed') ferma();
       };
-      rec.onend = () => { rec = null; if (chiuso) return; riarmatoA = Date.now(); setTimeout(avvia, 50); };
+      rec.onend = () => { rec = null; if (chiuso) return; riarmatoA = Date.now(); riarmi++; setTimeout(avvia, 50); };
       rec.start();
     } catch(e) { if (!chiuso) setTimeout(avvia, 700); }
   }
   function ferma(){ if (chiuso) return; chiuso = true; try { rec && rec.stop(); } catch(e) {} try { rec && rec.abort(); } catch(e) {} rec = null; }
   avvia();
-  return {ferma};
+  return {ferma, riarmi: () => riarmi};
 }
 /* quali parole giudicare adesso: quelle chiuse e non ancora viste */
 function ascoltoConfini(dette, fatte, finale){

@@ -13,7 +13,12 @@
    ═══════════════════════════════════════════════════════════════════════════ */
 const BARD_PRED = {rev:0, dove:'stanza', audio:true, tempo:{acceso:true, volume:.6}, registrazioni:{}, sottofondo:null, volSottofondo:.6,
   musica:null, volMusica:.5, volEffetti:.8, vita:{acceso:true, volume:.55}, suoniVita:{}, sottofondoAuto:true, sottofondiAuto:{}, ambiente:true,
-  musicaAuto:true, musicheAuto:{}};
+  musicaAuto:true, musicheAuto:{},
+  /* 6/12 · le dissolvenze di DMaster (riordino-45, SonoroImpostazioni): per famiglia, in millisecondi. «sotto» = musica e
+     sottofondo (salgono e scendono piano, e un brano nuovo sfuma nel vecchio); «effetti» = un colpo deve colpire, salita
+     cortissima. Il ritardo: premi (o dici la parola) prima della battuta, e il suono cade lì */
+  dissolvenze:{sotto:{entrata:1500, uscita:1500, ritardo:0}, effetti:{entrata:60, ritardo:0}}};
+const bardDis = (st, f) => Object.assign({}, BARD_PRED.dissolvenze[f], ((st && st.dissolvenze) || {})[f] || {});
 /* 3/12 · due interruttori nell'app (Maurizio: «accendere e spegnere sia BGM che SFX»): musica.acceso e ambiente (suoni del
    paesaggio, del tempo e sottofondo insieme). «audio» spegne tutto, anche gli effetti */
 /* ⚠ 3/12 · IL SOTTOFONDO LO SCEGLIE IL PAESAGGIO (Maurizio, revisione dell'app: «B», le Scene). Con sottofondoAuto (di solito)
@@ -275,7 +280,7 @@ class LettoreBard {
     this.qui = false;          /* questo apparecchio deve suonare? (lo decide la pagina) */
     this.muto = false;         /* la Serata di DMaster comanda: Bard tace */
     this.ctx = null; this.buffer = new Map(); this.strati = {}; this.quandoCambia = quandoCambia || (() => {});
-    this.el = null; this.branoOra = null; this.prossimoTuono = 0; this.prossimaRaffica = 0;
+    this.mp = []; this.mpOra = 0; this.branoOra = null; this.prossimoTuono = 0; this.prossimaRaffica = 0;
     this.sintetico = false;   /* true: solo i suoni fatti qui (per le prove) */
     setInterval(() => this._ogniTanto(), 1000);
   }
@@ -299,11 +304,12 @@ class LettoreBard {
     const x = this._ctx(); if (!x) return false;
     try {
       if (x.setSinkId) await x.setSinkId(this.idUscita);
-      if (this.el && this.el.setSinkId) await this.el.setSinkId(this.idUscita);
+      for (const p of this.mp) if (p && p.el.setSinkId) await p.el.setSinkId(this.idUscita);
       return true;
     } catch(e) { console.warn('[bard] uscita', e.message); try { if (x.setSinkId) await x.setSinkId(''); } catch(e2) {} return false; }
   }
   /** da chiamare a un tocco (sul telefono il browser non fa suonare prima) */
+  get el(){ const p = this.mp && this.mp[this.mpOra]; return p ? p.el : null; }
   sblocca(){ const x = this._ctx(); if (x && this.el) this.el.play && this.qui && !this.muto && this.stato.musica && this.stato.musica.acceso && this.el.play().catch(() => {}); return x ? x.state : 'nessuno'; }
   get attivo(){ return this.qui && !this.muto && this.stato.audio !== false; }   /* 2/12: «audio» = il tasto Suoni di Illusionist */
   async _carica(chiave, url){
@@ -329,9 +335,10 @@ class LettoreBard {
   /* un suono in loop su un canale: se la chiave è la stessa cambia solo il volume, se no dissolve il vecchio nel nuovo */
   async _loop(posto, canale, chiave, url, volume, sintetico, sintetico0 = null){
     const x = this._ctx(); if (!x) return;
-    const ora = this.strati[posto];
+    const ora = this.strati[posto], d = posto === 'sottofondo' ? bardDis(this.stato, 'sotto') : null;
+    const sale = d ? Math.max(.05, d.entrata / 1000) : 2.5, scende = d ? Math.max(.05, d.uscita / 1000) : 2.5;
     if (ora && ora.chiave === chiave){ this._rampa(ora.g, volume, 1.5); return; }
-    if (ora){ this._rampa(ora.g, 0, 2.5); const s = ora.src; setTimeout(() => { try { s.stop(); } catch(e) {} }, 2700); delete this.strati[posto]; }
+    if (ora){ this._rampa(ora.g, 0, scende); const s = ora.src; setTimeout(() => { try { s.stop(); } catch(e) {} }, scende * 1000 + 200); delete this.strati[posto]; }
     if (!chiave || volume <= 0 && !url && !sintetico) return;
     const voce = {chiave, g: x.createGain(), src: null};
     voce.g.gain.value = 0; voce.g.connect(this.canali[canale]);
@@ -344,7 +351,7 @@ class LettoreBard {
         if (/^[vf]:/.test(chiave) && b._norm){ const gn = x.createGain(); gn.gain.value = b._norm; s.connect(gn); gn.connect(voce.g); } else s.connect(voce.g);
         s.start(0, Math.random() * Math.max(0, b.duration - 1)); voce.src = s;
       } else if (sintetico){ voce.src = sintetico(x, voce.g); }
-      this._rampa(voce.g, volume, 2.5);
+      this._rampa(voce.g, volume, sale);
     } catch(e) {
       console.warn('[bard]', chiave, e.message);
       /* registrazione non scaricata (rete?): il suono fatto qui, intanto */
@@ -353,13 +360,14 @@ class LettoreBard {
     }
   }
   _ferma(posto){ const ora = this.strati[posto]; if (!ora) return; this._rampa(ora.g, 0, 2); const s = ora.src; setTimeout(() => { try { s && s.stop(); } catch(e) {} }, 2200); delete this.strati[posto]; }
-  async _colpo(chiave, url, volume = 1, canale = 'effetti', dopo = 0, sintetico, pan = 0, rate = 1){
+  async _colpo(chiave, url, volume = 1, canale = 'effetti', dopo = 0, sintetico, pan = 0, rate = 1, sale = 0){
     const x = this._ctx(); if (!x) return;
     try {
       const g = x.createGain(); g.gain.value = volume;
       if (pan && x.createStereoPanner){ const p = x.createStereoPanner(); p.pan.value = pan; g.connect(p); p.connect(this.canali[canale]); } else g.connect(this.canali[canale]);
       if (url){ const b = await this._carica(chiave, url); const s = x.createBufferSource(); s.buffer = b; s.playbackRate.value = rate;
         if (/^[ve]:/.test(chiave) && b._norm) g.gain.value = volume * b._norm;
+        if (sale > 0){ const v = g.gain.value, t0 = x.currentTime + dopo; g.gain.setValueAtTime(0, x.currentTime); g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(v, t0 + sale); }
         s.connect(g); s.start(x.currentTime + dopo); }
       else if (sintetico) sintetico(x, g, x.currentTime + dopo);
     } catch(e) { console.warn('[bard] effetto', chiave, e.message); }
@@ -382,7 +390,7 @@ class LettoreBard {
     this._rampa(this.canali.effetti, on ? s.volEffetti : 0, .2);
     this._rampa(this.canali.vita, on && amb && s.vita && s.vita.acceso ? (s.vita.volume == null ? .55 : s.vita.volume) : 0);
     /* spento (o non tocca a lui): i loop si fermano dopo la dissolvenza, così non consumano */
-    if (!on){ setTimeout(() => { if (!this.attivo){ Object.keys(this.strati).forEach(k => this._ferma(k)); if (this.el) this.el.pause(); } }, 1800); return; }
+    if (!on){ setTimeout(() => { if (!this.attivo){ Object.keys(this.strati).forEach(k => this._ferma(k)); for (const p of this.mp) if (p) p.el.pause(); } }, 1800); return; }
     this._tempo();
     this._vita();
     this._sottofondo();
@@ -510,8 +518,8 @@ class LettoreBard {
   effetto({id, url, varianti}){
     const urls = this._lista(varianti && varianti.length ? varianti : url);
     if (!this.attivo || !urls.length) return;
-    const i = this._aCaso('e:' + id, urls.length);
-    this._colpo('e:' + id + ':' + i, urls[i], 1, 'effetti', 0, null, 0, .97 + Math.random() * .06);
+    const i = this._aCaso('e:' + id, urls.length), d = bardDis(this.stato, 'effetti');
+    this._colpo('e:' + id + ':' + i, urls[i], 1, 'effetti', Math.max(0, d.ritardo) / 1000, null, 0, .97 + Math.random() * .06, Math.max(0, d.entrata) / 1000);
   }
 
   /* ── la musica: un brano alla volta, lo stream dal deposito ─────────────── */
@@ -522,24 +530,45 @@ class LettoreBard {
       m = v ? {acceso: true, brani: [v], i: 0, casuale: false} : null;
       if (!this._tMusAuto) this._tMusAuto = setInterval(() => { if (this.attivo && this.stato.musicaAuto) this._musica(); }, 60000);
     }
-    if (!m || !m.acceso || !m.brani || !m.brani.length){ if (this.el) this.el.pause(); this.branoOra = null; return; }
+    const d = bardDis(this.stato, 'sotto'), sale = Math.max(.05, d.entrata / 1000), scende = Math.max(.05, d.uscita / 1000);
+    if (!m || !m.acceso || !m.brani || !m.brani.length){ this._sfumaVia(this.mpOra, scende); this.branoOra = null; return; }
     const x = this._ctx(); if (!x) return;
-    if (!this.el){
-      this.el = new Audio(); this.el.crossOrigin = 'anonymous'; this.el.preload = 'auto';
-      if (this.idUscita && this.el.setSinkId) this.el.setSinkId(this.idUscita).catch(() => {});
-      try { x.createMediaElementSource(this.el).connect(this.canali.musica); } catch(e) { console.warn('[bard] musica', e); }
-      this.el.addEventListener('ended', () => this._avanti());
-      this.el.addEventListener('error', () => setTimeout(() => this._avanti(), 1500));
-    }
     const i = Math.max(0, Math.min(m.brani.length - 1, m.i || 0)), b = m.brani[i];
     if (!this.branoOra || this.branoOra.id !== b.id){
+      /* 6/12 · come in DMaster: il brano nuovo sale mentre il vecchio scende (dissolvenza incrociata, non un buco) */
+      const vecchio = this.mpOra, suonava = this.el && !this.el.paused;
+      if (suonava){ this._sfumaVia(vecchio, scende); this.mpOra = 1 - vecchio; }
+      const p = this._lettoreMusica(this.mpOra); if (!p) return;
       this.branoOra = {id: b.id, i};
-      /* 5/12 · un brano ha più versioni (la taverna cinque): ogni volta che riparte se ne prende un'altra, mai la stessa di fila */
+      /* 5/12 · un brano ha più versioni (la taverna tre): ogni volta che riparte se ne prende un'altra, mai la stessa di fila */
       const vv = this._lista(b.varianti).length ? this._lista(b.varianti) : [b.url];
-      this.el.src = vv[this._aCaso('m:' + b.id, vv.length)]; this.el.currentTime = 0;
+      clearTimeout(p.ferma); p.el.src = vv[this._aCaso('m:' + b.id, vv.length)]; p.el.currentTime = 0;
+      p.g.gain.cancelScheduledValues(x.currentTime); p.g.gain.setValueAtTime(0, x.currentTime);
+      const parti = () => { if (this.mp[this.mpOra] !== p) return; p.el.play().catch(e => console.warn('[bard] la musica non parte:', e.message)); this._rampa(p.g, 1, sale); };
+      if (d.ritardo > 0 && !this.stato.musicaAuto) setTimeout(parti, d.ritardo); else parti();
       this.quandoCambia({musica: {i, id: b.id, titolo: b.titolo}});
+      return;
     }
-    if (this.el.paused) this.el.play().catch(e => console.warn('[bard] la musica non parte:', e.message));
+    const p = this.mp[this.mpOra];
+    if (p && p.el.paused){ clearTimeout(p.ferma); p.el.play().catch(e => console.warn('[bard] la musica non parte:', e.message)); this._rampa(p.g, 1, sale); }
+  }
+  _lettoreMusica(k){
+    if (this.mp[k]) return this.mp[k];
+    const x = this._ctx(); if (!x) return null;
+    const el = new Audio(); el.crossOrigin = 'anonymous'; el.preload = 'auto';
+    if (this.idUscita && el.setSinkId) el.setSinkId(this.idUscita).catch(() => {});
+    const g = x.createGain(); g.gain.value = 0; g.connect(this.canali.musica);
+    try { x.createMediaElementSource(el).connect(g); } catch(e) { console.warn('[bard] musica', e); }
+    const p = {el, g, ferma: 0};
+    el.addEventListener('ended', () => { if (this.mp[this.mpOra] === p) this._avanti(); });
+    el.addEventListener('error', () => { if (this.mp[this.mpOra] === p && el.src) setTimeout(() => this._avanti(), 1500); });
+    return this.mp[k] = p;
+  }
+  /* un lettore che scende a zero e poi si ferma (non consuma) */
+  _sfumaVia(k, sec){
+    const p = this.mp[k]; if (!p || p.el.paused) return;
+    this._rampa(p.g, 0, sec); clearTimeout(p.ferma);
+    p.ferma = setTimeout(() => { try { p.el.pause(); } catch(e) {} }, sec * 1000 + 150);
   }
   _avanti(){
     if (this.stato.musicaAuto){ this.branoOra = null; this._musica(); return; }   /* la musica del paesaggio: ricomincia */

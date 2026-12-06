@@ -9,7 +9,7 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp
 const leggi = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch(e) { return d; } };
 const scrivi = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) {} };
 const euro = n => (n < .1 ? n.toFixed(3) : n.toFixed(2)).replace('.', ',') + ' $';
-const VERSIONE = '7.16';
+const VERSIONE = '7.17';
 /* 8/11 · l'app si aggiorna da sola (Maurizio: «vedo ancora il quadrato con la doppia finestra»: sul telefono restava la
    versione vecchia anche dopo averla chiusa). Quando torna in primo piano, e ogni 10 minuti, chiede al server quale
    app.js c'è adesso; se è un'altra, ricarica (mai mentre un lavoro AI è in corso) */
@@ -2745,12 +2745,35 @@ const ASCOLTO_PAROLE = {
   'm:d-corte': 'sala del trono, corte reale, il re, la regina', 'm:d-bosco': 'bosco incantato, foresta incantata, fata, fate',
   'm:d-porto': 'porto, molo, nave', 'm:d-orrore': 'non morti, scheletri, zombi, cripta, orrore', 'm:d-mercato': 'mercato, piazza del mercato',
 };
-const ASCOLTO_GRUPPI = [['effetti', 'fulmine', 'Effetti'], ['tempo', 'pioggia', 'Tempo'], ['musica', 'nota', 'Musica']];
+/* 6/12 (Maurizio: «hai importato tutte le migliorie che avevamo raggiunto con SoundMaster prima e DMaster poi? Tipo le
+   sfumature, priorità di frasi su parole, due tasti per SFX e BGM»). Da DMaster (usaAscolto.js, tasti.js, riordino-47/108/110):
+   - I TASTI SONO PIÙ D'UNO, IL MICROFONO UNO. Effetti (E) li vuoi tutta la sera; Musica e tempo (M) quasi mai, perché
+     «taverna» la dici venti volte mentre racconti una taverna; Luoghi (L) cambia il paesaggio delle finestre per nome.
+     Sono filtri sullo stesso ascolto: l'indice contiene solo i canali accesi (il filtro va dove si decide, non dove si
+     suona: sennò una parola detta a canale spento consumerebbe i suoi 20 secondi).
+   - PREMI E RIPREMI, oppure TIENI PREMUTO (solo la frase che stai per dire). Anche coi tasti di una tastiera o di un
+     tastierino Bluetooth (event.code, il tasto fisico); X ferma tutto. Mentre scrivi in un campo i tasti sono lettere.
+   - LA SPIA: cosa ha sentito, quale chiave è scattata e dopo quanto, quante cose sono in ascolto, quanti riarmi.
+   - Dopo 40 guai di fila si smette e lo si dice.
+   - Le dissolvenze (musica che sfuma nella nuova, salita corta degli effetti, ritardo) stanno in js/bard.js
+     (bardDis) e si regolano in Impostazioni → Suoni della stanza. */
+const ASCOLTO_CANALI = [
+  {id: 'effetti', ic: 'fulmine', nome: 'Effetti', sotto: 'porta, spade, tuono…', tasto: 'KeyE'},
+  {id: 'sotto', ic: 'nota', nome: 'Musica e tempo', sotto: 'battaglia, pioggia…', tasto: 'KeyM'},
+  {id: 'luoghi', ic: 'bifora', nome: 'Luoghi', sotto: 'i paesaggi per nome', tasto: 'KeyL'}];
+const ASCOLTO_STOP = 'KeyX', ASCOLTO_RESE = 40;
+const ASCOLTO_GRUPPI = [['effetti', 'fulmine', 'Effetti', 'effetti'], ['tempo', 'pioggia', 'Tempo', 'sotto'], ['musica', 'nota', 'Musica', 'sotto'],
+  ['sottofondo', 'onda', 'Sottofondi', 'sotto'], ['luoghi', 'bifora', 'Luoghi', 'luoghi']];
+const nomeTasto = c => !c ? '—' : /^Key[A-Z]$/.test(c) ? c.slice(3) : /^Digit\d$/.test(c) ? c.slice(5) : c.replace(/^Numpad/, 'Num ').replace('Escape', 'Esc');
 const Ascolto = (() => {
   let orecchio = null, fatte = 0, prima = [], indice = null, voci = [], sentito = '', ultima = null, guaio = '', blocco = null;
+  let vive = {effetti: false, sotto: false, luoghi: false}, partiti = 0, dettoA = 0, guai = 0, inAscolto = 0, tastoDaPrendere = null;
   const orologio = new Map();
-  const gruppi = () => Object.assign({effetti: true, tempo: true, musica: true}, imp.ascoltoGruppi || {});
+  const gruppi = () => Object.assign({effetti: true, tempo: true, musica: true, sottofondo: true, luoghi: true}, imp.ascoltoGruppi || {});
   const paroleDi = v => { const m = imp.paroleAscolto || {}; return m[v.id] != null ? m[v.id] : v.pred; };
+  const modo = () => imp.ascoltoModo === 'tieni' ? 'tieni' : 'premi';
+  const tasti = () => Object.assign(Object.fromEntries(ASCOLTO_CANALI.map(c => [c.id, c.tasto])), {stop: ASCOLTO_STOP}, imp.ascoltoTasti || {});
+  const qualcuno = () => Object.values(vive).some(Boolean);
   function suonaEffetto(x){
     if (suonoQui()) lettore.effetto(x); else if (!canale.manda('bardEffetto', {id: x.id, url: x.url, varianti: x.varianti})) return false;
     return true;
@@ -2767,11 +2790,22 @@ const Ascolto = (() => {
     for (const m of ['pioggia', 'temporale', 'neve', 'nebbia', 'sereno'])
       v.push({id: 'meteo:' + m, g: 'tempo', nome: (METEO.find(y => y[0] === m) || [,,m])[2], fai: () => { if (scena.meteo === m && !scena.meteoVero) return false; AZIONI.meteo(m); return true; }});
     v.push({id: 'vento', g: 'tempo', nome: 'Vento forte', fai: () => { cambia({vento: .8, meteoVero: false}); return true; }});
+    /* la musica prima dei sottofondi: a parità di parola vince lei */
     for (const x of bardDi('musica')) v.push({id: 'm:' + x.id, g: 'musica', nome: x.titolo, fai: () => suonaBrano(x.id)});
-    for (const x of v) x.pred = ASCOLTO_PAROLE[x.id] != null ? ASCOLTO_PAROLE[x.id] : String(x.nome || '').toLowerCase();
+    for (const x of bardDi('sottofondo')) v.push({id: 's:' + x.id, g: 'sottofondo', nome: x.titolo, pred: String(x.titolo || '').split(/[,;.(]/)[0].toLowerCase().trim(),
+      fai: () => { if ((bardStato.sottofondo || {}).id === x.id && bardStato.sottofondoAuto === false) return false; mandaBard({sottofondo: voceBard(x), sottofondoAuto: false}); return true; }});
+    for (const p of libreria) v.push({id: 'l:' + p.id, g: 'luoghi', nome: p.nome, pred: String(p.nome || '').toLowerCase(),
+      fai: () => { if (scena.paesaggio === p.id) return false; mostraPaesaggio(p); return true; }});
+    for (const x of v) if (x.pred == null) x.pred = ASCOLTO_PAROLE[x.id] != null ? ASCOLTO_PAROLE[x.id] : String(x.nome || '').toLowerCase();
     return v;
   }
-  function rifai(){ const g = gruppi(); voci = tutte(); indice = ascoltoIndice(voci.filter(v => g[v.g]).map(v => ({id: v.id, parole: paroleDi(v)}))); }
+  const canaleDi = g => (ASCOLTO_GRUPPI.find(x => x[0] === g) || [])[3];
+  function rifai(){
+    const g = gruppi(); voci = tutte();
+    const vale = voci.filter(v => g[v.g] && vive[canaleDi(v.g)] && String(paroleDi(v)).trim());
+    inAscolto = vale.length;
+    indice = ascoltoIndice(vale.map(v => ({id: v.id, parole: paroleDi(v)})));
+  }
   function guarda(testo, info){
     if (info.nuova) fatte = 0;   /* sessione nuova del riconoscimento: il testo ricomincia */
     const dette = ascoltoParole(testo);
@@ -2781,44 +2815,108 @@ const Ascolto = (() => {
     const {da, a} = ascoltoConfini(dette, fatte, info.finale);
     fatte = Math.max(fatte, a);
     for (let i = da; i < a; i++){
-      const t = ascoltoScatta(ascoltoCoda(dette, i), indice, info.riarmato); if (!t) continue;
+      const t = ascoltoScatta(ascoltoCoda(dette, i), indice, info.riarmato, dette[i + 1]); if (!t) continue;
       const gia = orologio.get(t.id); if (gia && Date.now() - gia < ASCOLTO_ATTESA) continue;
       orologio.set(t.id, Date.now());
       const v = voci.find(x => x.id === t.id); let ok = false;
       try { ok = !!v && v.fai() !== false; } catch(e) {}
-      if (ok) ultima = {parola: t.seq.join(' '), nome: v.nome};
+      if (ok){ partiti++; ultima = {parola: t.seq.join(' '), nome: v.nome, ms: dettoA ? Math.round(performance.now() - dettoA) : null}; }
     }
   }
   async function tieniAcceso(){ try { if (navigator.wakeLock && !blocco) blocco = await navigator.wakeLock.request('screen'); } catch(e) {} }
-  function accendi(){
+  function apri(){
     if (orecchio) return;
+    fatte = 0; prima = []; guai = 0; dettoA = 0;
+    orecchio = ascoltoApri({lang: 'it-IT',
+      onTesto: (testo, info) => {
+        if (!dettoA) dettoA = performance.now();
+        guai = 0; sentito = testo.trim().slice(-90); guarda(testo, info);
+        if (info.finale) dettoA = 0;
+        mostra();
+      },
+      onGuaio: e => {
+        if (e === 'not-allowed' || e === 'service-not-allowed') return fermaTutto('Il microfono non ha il permesso: consentilo per questa pagina');
+        if (e === 'audio-capture') return fermaTutto('Il microfono non è disponibile');
+        if (++guai >= ASCOLTO_RESE) return fermaTutto('Il riconoscimento vocale continua a fallire' + (e === 'network' ? ' (rete)' : '') + ': riprova più tardi');
+        mostra();
+      }});
+    tieniAcceso();
+  }
+  function fermaTutto(g = ''){
+    vive = {effetti: false, sotto: false, luoghi: false};
+    try { orecchio && orecchio.ferma(); } catch(e) {} orecchio = null; fatte = 0; prima = [];
+    try { blocco && blocco.release(); } catch(e) {} blocco = null;
+    guaio = g; mostra();
+  }
+  function accendi(c){
+    if (vive[c]) return;
     if (inSerata()) return avviso('Serata in corso: ascolta DMaster dal portatile', true);
     if (!ascoltoDisponibile()) return avviso('Questo browser non sa ascoltare: funziona su Chrome (Android) e Safari', true);
-    rifai(); fatte = 0; prima = []; guaio = ''; sentito = ''; ultima = null;
-    orecchio = ascoltoApri({lang: 'it-IT',
-      onTesto: (testo, info) => { sentito = testo.trim().slice(-90); guarda(testo, info); mostra(); },
-      onGuaio: e => {
-        guaio = e === 'not-allowed' || e === 'service-not-allowed' ? 'Il microfono non ha il permesso: consentilo per questa pagina' : e === 'audio-capture' ? 'Il microfono non è disponibile' : e === 'network' ? 'Il riconoscimento vocale ha bisogno della rete' : '';
-        if (e === 'not-allowed' || e === 'service-not-allowed' || e === 'audio-capture') spegni(); else mostra();
-      }});
-    tieniAcceso(); mostra();
+    vive = Object.assign({}, vive, {[c]: true}); guaio = '';
+    if (!orecchio){ sentito = ''; ultima = null; partiti = 0; }
+    rifai(); apri(); mostra();
   }
-  function spegni(){ try { orecchio && orecchio.ferma(); } catch(e) {} orecchio = null; try { blocco && blocco.release(); } catch(e) {} blocco = null; mostra(); }
+  function spegni(c){
+    if (!vive[c]) return;
+    vive = Object.assign({}, vive, {[c]: false}); rifai();
+    /* l'ultimo che si spegne chiude il microfono: la spia non deve mai dire spento con la stanza ancora ascoltata */
+    if (!qualcuno()) fermaTutto(); else mostra();
+  }
+  const commuta = c => vive[c] ? spegni(c) : accendi(c);
   function mostra(){
-    const b = $('#btnAscolto');
-    if (b) tastoDue(b, 'microfono', orecchio ? 'Ti ascolto' : 'Ascolta', orecchio ? 'tocca per smettere' : 'parli e i suoni partono', !!orecchio);
+    for (const c of ASCOLTO_CANALI){
+      const b = $('#btnAscolto-' + c.id); if (!b) continue;
+      tastoDue(b, c.ic, c.nome, vive[c.id] ? (modo() === 'tieni' ? 'ti ascolto' : 'ti ascolto · tocca per smettere') : modo() === 'tieni' ? 'tieni premuto e parla' : c.sotto, vive[c.id]);
+      b.setAttribute('aria-pressed', String(!!vive[c.id]));
+    }
     const d = $('#ascoltoDice');
     if (d){ d.hidden = !orecchio && !guaio;
-      d.innerHTML = guaio ? esc(guaio) : (ultima ? `Ultima: «${esc(ultima.parola)}» → <b>${esc(ultima.nome)}</b><br>` : '') + (sentito ? `Sento: «…${esc(sentito)}»` : 'Parla pure: dici «la porta», «tuono», «tirate iniziativa»…'); }
+      d.innerHTML = guaio ? esc(guaio) : (ultima ? `Ultima: «${esc(ultima.parola)}» → <b>${esc(ultima.nome)}</b>${ultima.ms != null ? ' · ' + (ultima.ms / 1000).toFixed(1).replace('.', ',') + ' s' : ''}<br>` : '')
+        + (sentito ? `Sento: «…${esc(sentito)}»` : 'Parla pure: dici «la porta», «tuono», «tirate iniziativa»…')
+        + `<br><small>${inAscolto} suoni in ascolto · partiti ${partiti}${orecchio && orecchio.riarmi ? ' · riarmi ' + orecchio.riarmi() : ''}</small>`; }
   }
+  /* i tasti fisici (tastiera o tastierino Bluetooth): premi e ripremi, oppure tieni premuto; X ferma tutto */
+  const quale = e => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return null;
+    const dove = document.activeElement, tag = dove && dove.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (dove && dove.isContentEditable)) return null;
+    const t = tasti(); return Object.keys(t).find(k => t[k] && t[k] === e.code) || null;
+  };
+  window.addEventListener('keydown', e => {
+    if (tastoDaPrendere){ e.preventDefault(); const k = tastoDaPrendere; tastoDaPrendere = null;
+      if (e.code !== 'Escape'){ imp.ascoltoTasti = Object.assign({}, imp.ascoltoTasti || {}); for (const [x, c] of Object.entries(tasti())) if (c === e.code && x !== k) imp.ascoltoTasti[x] = null; imp.ascoltoTasti[k] = e.code; salvaImp(); }
+      apriParoleAscolto(); return; }
+    const c = quale(e); if (!c) return;
+    e.preventDefault(); if (e.repeat) return;
+    if (c === 'stop'){ fermaSuoni(); return; }
+    if (modo() === 'tieni') accendi(c); else commuta(c);
+  });
+  window.addEventListener('keyup', e => { if (modo() !== 'tieni') return; const c = quale(e); if (c && c !== 'stop') spegni(c); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && orecchio){ blocco = null; tieniAcceso(); } });
-  return {accendi, spegni, commuta: () => orecchio ? spegni() : accendi(), mostra, rifai, acceso: () => !!orecchio, gruppi, paroleDi, tutte};
+  /* i tasti sullo schermo, in «tieni premuto» */
+  function lega(){
+    for (const c of ASCOLTO_CANALI){
+      const b = $('#btnAscolto-' + c.id); if (!b || b.dataset.legato) continue; b.dataset.legato = '1';
+      b.addEventListener('pointerdown', e => { if (modo() !== 'tieni') return; e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch(x) {} accendi(c.id); });
+      const su = () => { if (modo() === 'tieni') spegni(c.id); };
+      b.addEventListener('pointerup', su); b.addEventListener('pointercancel', su);
+      b.addEventListener('contextmenu', e => { if (modo() === 'tieni') e.preventDefault(); });
+    }
+    mostra();
+  }
+  return {accendi, spegni, commuta, mostra, lega, rifai, fermaTutto, gruppi, paroleDi, tutte, modo, tasti,
+    prendiTasto: k => { tastoDaPrendere = k; }, acceso: c => c ? !!vive[c] : qualcuno()};
 })();
+/* «ferma tutto» (tasto X): zittisce la stanza, come il tasto Suoni di Illusionist */
+function fermaSuoni(){ if (bardStato.audio !== false) AZIONI.suoniOnOff(); avviso('Tutto zitto: riaccendi da «Suoni»'); }
 function apriParoleAscolto(){
-  const g = Ascolto.gruppi(), v = Ascolto.tutte();
+  const g = Ascolto.gruppi(), v = Ascolto.tutte(), t = Ascolto.tasti();
   apriFoglio(`<h2>Le parole che ascolto</h2>
-    <p class="nota" style="margin-top:0">Quando dici una di queste parole (o frasi), parte quel suono. Separale con la virgola; una frase («la porta si apre») scatta solo detta così, in ordine. Vuoto: quella cosa non ascolta. Ogni suono, dopo essere partito, aspetta 20 secondi.</p>
-    ${ASCOLTO_GRUPPI.map(([k, ic, nome]) => `<div class="sezione">${interruttore('ascoltoGruppo', ic, nome, '', g[k]).replace('data-fai="ascoltoGruppo"', 'data-fai="ascoltoGruppo" data-v="' + k + '"')}
+    <p class="nota" style="margin-top:0">Quando dici una di queste parole (o frasi), parte quel suono. Separale con la virgola; una frase («la porta si apre») scatta solo detta così, in ordine, e vince sulla parola sola. Vuoto: quella cosa non ascolta. Ogni suono, dopo essere partito, aspetta 20 secondi.</p>
+    <div class="sezione">${titolo('microfono', 'Come si accende')}
+      <div class="segmenti">${[['premi', 'Premi e ripremi'], ['tieni', 'Tieni premuto']].map(([k, n]) => `<button data-fai="ascoltoModo" data-v="${k}" aria-pressed="${Ascolto.modo() === k}">${n}</button>`).join('')}</div>
+      <p class="nota">Tasti (anche da un tastierino Bluetooth): ${ASCOLTO_CANALI.map(c => `${esc(c.nome)} <button class="btn piccolo" data-fai="ascoltoTasto" data-v="${c.id}">${esc(nomeTasto(t[c.id]))}</button>`).join(' · ')} · Ferma tutto <button class="btn piccolo" data-fai="ascoltoTasto" data-v="stop">${esc(nomeTasto(t.stop))}</button>. Tocca un tasto qui e premi quello nuovo (Esc annulla).</p></div>
+    ${ASCOLTO_GRUPPI.map(([k, ic, nome, c]) => `<div class="sezione">${interruttore('ascoltoGruppo', ic, nome, 'col tasto ' + (ASCOLTO_CANALI.find(x => x.id === c) || {}).nome, g[k]).replace('data-fai="ascoltoGruppo"', 'data-fai="ascoltoGruppo" data-v="' + k + '"')}
       ${v.filter(x => x.g === k).map(x => `<label class="campo"><span>${esc(x.nome)}</span><input data-parole="${esc(x.id)}" value="${esc(Ascolto.paroleDi(x))}" placeholder="nessuna parola" autocapitalize="none" autocomplete="off"></label>`).join('')}</div>`).join('')}
     <button class="btn" data-fai="ascoltoRipristina" style="margin-top:8px">Rimetti le parole di partenza</button>`, f => {
     f.querySelectorAll('[data-parole]').forEach(i => i.addEventListener('change', () => {
@@ -2845,7 +2943,9 @@ function disegnaBard(){
       <ul class="bard-righe" id="bardRighe"></ul>
     </div>
     <div class="rapide in-riga due"><button class="btn due-righe" data-fai="musicaOnOff" id="btnMusicaB"></button><button class="btn due-righe" data-fai="suoniOnOff" id="btnSuoniB"></button></div>
-    <div class="rapide in-riga due"><button class="btn due-righe" data-fai="ascoltoOnOff" id="btnAscolto"></button><button class="btn due-righe" data-fai="ascoltoParole"><span class="riga1">${icona('etichetta', 18)}Parole</span><small>cosa ascolto</small></button></div>
+    <div class="sezione" style="margin-top:6px">${titolo('microfono', 'Ascolta', 'parli e i suoni partono')}
+      <div class="rapide in-riga ascolto">${ASCOLTO_CANALI.map(c => `<button class="btn due-righe" data-fai="ascoltoOnOff" data-v="${c.id}" id="btnAscolto-${c.id}"></button>`).join('')}</div>
+      <div class="rapide in-riga due" style="margin-top:6px"><button class="btn" data-fai="ascoltoParole">${icona('etichetta', 16)}Parole e tasti</button><button class="btn" data-fai="ascoltoFerma">${icona('pausa', 16)}Ferma tutto</button></div></div>
     <p class="nota" id="ascoltoDice" hidden style="margin:6px 2px 0"></p>
     ${!pronto ? `<p class="vuoto">${bardLibStato === 'carico' ? 'Carico i suoni della stanza…' : esc(bardLibStato)}</p>` : ''}
     ${pronto && mancano ? `<button class="bard-prepara" data-fai="bardPrepara">${medaglione('pennello', 40)}<span><b>Prepara i suoni con l'AI</b><small>${mancano} suoni da fare una volta sola: paesaggio, sottofondi, musiche, effetti</small></span>${icona('freccia', 18)}</button>` : ''}
@@ -2869,7 +2969,7 @@ function disegnaBard(){
   lega('volAmb', v => mandaBard({volAmbiente: v, volSottofondo: v, vita: Object.assign({acceso: true}, bardStato.vita, {volume: v}), tempo: Object.assign({acceso: true}, bardStato.tempo, {volume: v})}, true));
   lega('volMusica', v => mandaBard({volMusica: v}, true));
   lega('volEff', v => mandaBard({volEffetti: v}, true));
-  aggiornaBard(); aggiornaSpia(); mostraProblema(); Ascolto.mostra();
+  aggiornaBard(); aggiornaSpia(); mostraProblema(); Ascolto.lega();
 }
 function aggiornaBard(){
   const s = $('#s-bard'); if (!s || !s.innerHTML) return;
@@ -3093,6 +3193,23 @@ async function generaBard(){
 function campoChiave(id, nome, segnaposto, valore, nota){
   return `<label class="campo"><span>${esc(nome)}</span><div class="chiave"><input id="${id}" type="password" autocomplete="off" spellcheck="false" placeholder="${esc(segnaposto)}" value="${esc(valore)}"><button type="button" data-fai="vediChiave" data-v="${id}" aria-label="Mostra">${icona('occhio', 18)}</button></div></label>${nota ? '<p class="nota" style="margin-top:-4px">' + nota + '</p>' : ''}`;
 }
+/* 6/12 · le dissolvenze di DMaster (SonoroImpostazioni, riordino-45), per famiglia: si decidono una volta, non durante la serata */
+const msDis = v => v ? (v / 1000).toFixed(v < 1000 ? 2 : 1).replace('.', ',') + ' s' : 'subito';
+function pannelloDissolvenze(){
+  const ds = bardDis(bardStato, 'sotto'), de = bardDis(bardStato, 'effetti');
+  return `<div class="pannello" style="margin-top:12px"><p class="nota" style="margin:0 0 6px"><b>Dissolvenze</b> · musica e sottofondo salgono e scendono piano, e un brano nuovo sfuma in quello di prima; un effetto invece deve colpire.</p>
+    ${cursore('disSE', 'play', 'Musica: salita', 0, 4000, ds.entrata, msDis(ds.entrata), 100)}
+    ${cursore('disSU', 'pausa', 'Musica: discesa', 0, 4000, ds.uscita, msDis(ds.uscita), 100)}
+    ${cursore('disSR', 'orologio', 'Musica: ritardo', 0, 5000, ds.ritardo, msDis(ds.ritardo), 100)}
+    ${cursore('disEE', 'fulmine', 'Effetti: salita', 0, 1000, de.entrata, msDis(de.entrata), 10)}
+    ${cursore('disER', 'orologio', 'Effetti: ritardo', 0, 5000, de.ritardo, msDis(de.ritardo), 100)}
+    <p class="nota" style="margin:4px 0 0">Il ritardo: premi (o dici la parola) prima della battuta, e il suono cade lì. La musica che parte da sola col paesaggio non aspetta.</p></div>`;
+}
+function legaDissolvenze(){
+  const lega = (id, f, k) => legaCursore(id, (v, o) => { o.textContent = msDis(v);
+    const d = Object.assign({}, BARD_PRED.dissolvenze, bardStato.dissolvenze || {}); d[f] = Object.assign({}, bardDis(bardStato, f), {[k]: v}); mandaBard({dissolvenze: d}, true); });
+  lega('disSE', 'sotto', 'entrata'); lega('disSU', 'sotto', 'uscita'); lega('disSR', 'sotto', 'ritardo'); lega('disEE', 'effetti', 'entrata'); lega('disER', 'effetti', 'ritardo');
+}
 function disegnaImpostazioni(){
   const s = $('#s-impostazioni'), a = assettoOPredefinito();
   const nomi = a.n === 2 ? ['sinistra', 'destra'] : ['sinistra'];
@@ -3146,6 +3263,7 @@ function disegnaImpostazioni(){
         ${bardCasse.map(c => `<option value="${esc(c.id)}"${(bardStato.uscitaTv && bardStato.uscitaTv.id === c.id) ? ' selected' : ''}>${esc(c.nome)}</option>`).join('')}</select></label>
         ${bardCasse.length ? '' : '<p class="nota" style="margin-top:-4px">Il TV non ha ancora detto quali casse vede: succede dopo l\'installatore aggiornato sul G10, con la JBL già abbinata in Bluetooth.</p>'}`}
       <p class="nota">${suonoQui() ? 'Suona da qui: dall\'altoparlante o da una cassa collegata al telefono. Tieni l\'app aperta e lo schermo acceso, se no il telefono smette di suonare.' : 'Suona il G10 del TV: dalle casse del TV o da una cassa Bluetooth abbinata al G10. Puoi bloccare il telefono.'} Durante una serata i suoni li fa DMaster dal portatile.</p>
+      ${pannelloDissolvenze()}
       ${suoniDellaStanza()}`)}
     ${gruppoMemoria()}
     ${gruppo('schermo', 'sole', 'Luce degli schermi', 'giorno ' + scena.luceGiorno + '% · notte ' + scena.luceNotte + '%', `
@@ -3175,6 +3293,7 @@ function disegnaImpostazioni(){
   });
   legaCursore('luceGiorno', (v, o) => { o.textContent = v + '%'; cambia({luceGiorno: v}, false); });
   legaCursore('luceNotte', (v, o) => { o.textContent = v + '%'; cambia({luceNotte: v}, false); });
+  legaDissolvenze();
   legaCursore('staccato', (v, o) => { o.textContent = v ? v + ' cm' : 'appoggiato'; assetto = assettoOPredefinito(); assetto.staccato = v; mandaFori(); });
   if (a.n === 2) legaCursore('fra', (v, o) => { o.textContent = testoFra(v); assetto = assettoOPredefinito(); assetto.fra = v; mandaFori(); });
   legaCursore('zoom', (v, o) => { o.textContent = v + '%'; cambia({zoom: v / 100}, false); });
@@ -3278,7 +3397,10 @@ const AZIONI = {
   bardDoveScambia: () => { const v = suonoQui() ? 'stanza' : ID_TELEFONO; mandaBard({dove: v}); if (v === ID_TELEFONO) lettore.sblocca(); aggiornaBard(); avviso(v === ID_TELEFONO ? 'Il suono ora esce da questo telefono' : 'Il suono ora esce dal TV della stanza'); },
   bardDove: v => { mandaBard({dove: v}); if (v === ID_TELEFONO) lettore.sblocca(); disegnaImpostazioni(); },
   ingresso: () => vai(scheda === 'crea' || scheda === 'paesaggi' ? 'finestre' : ultimaPrincipale), apriScheda: v => vai(v),
-  ascoltoOnOff: () => Ascolto.commuta(),
+  ascoltoOnOff: v => { if (Ascolto.modo() !== 'tieni') Ascolto.commuta(v); },   /* in «tieni premuto» comandano pointerdown/up */
+  ascoltoFerma: () => { Ascolto.fermaTutto(); fermaSuoni(); },
+  ascoltoModo: v => { imp.ascoltoModo = v; salvaImp(); Ascolto.fermaTutto(); apriParoleAscolto(); },
+  ascoltoTasto: (v, b) => { Ascolto.prendiTasto(v); b.textContent = 'premi un tasto…'; },
   ascoltoParole: () => apriParoleAscolto(),
   ascoltoGruppo: (v, b) => { imp.ascoltoGruppi = Object.assign({}, Ascolto.gruppi(), {[v]: !Ascolto.gruppi()[v]}); salvaImp(); b.setAttribute('aria-checked', String(Ascolto.gruppi()[v])); Ascolto.rifai(); },
   ascoltoRipristina: () => { imp.paroleAscolto = {}; salvaImp(); Ascolto.rifai(); apriParoleAscolto(); },
