@@ -17,10 +17,12 @@
      · GPT Image 2.5 e 2.6: 4K a qualità alta (xhigh e max costano 1,8 e 4 volte tanto); la 2.6 ragiona già al massimo
      · Nano Banana 3: 4K col ragionamento alto (di suo sta sul medio)
      · Nano Banana Pro: 2K, 13 centesimi: meno di così non costa, quindi è lui a doversi guadagnare il prezzo in più
-   Prezzi pubblicati, letti il 27/12/2026, per formato (il prezzo OpenAI in verticale è una stima). */
+   Prezzi pubblicati, letti il 27/12/2026, per formato.
+   Formati (Maurizio, 20:21): luoghi, mappe e personaggi in 16:9 (i personaggi ritagliati, larghi quanto la TV); gli
+   oggetti quadrati e ritagliati, perché la stessa immagine va sul tavolo quando si trovano e poi nello zaino. */
 const PM_MODELLI = [
-  { id: 'gpt-image-2.5-sunburst', chi: 'openai', nome: 'GPT Image 2.5', come: '4K · qualità alta', prezzo: { '16:9': .10, '2:3': .083, '1:1': .107 }, op: { qualita: 'high', misura: '4K' } },
-  { id: 'gpt-image-2.6-sunburst', chi: 'openai', nome: 'GPT Image 2.6', come: '4K · ragionamento alto', prezzo: { '16:9': .10, '2:3': .083, '1:1': .107 }, op: { qualita: 'high', misura: '4K' } },
+  { id: 'gpt-image-2.5-sunburst', chi: 'openai', nome: 'GPT Image 2.5', come: '4K · qualità alta', prezzo: { '16:9': .10, '1:1': .107 }, op: { qualita: 'high', misura: '4K' } },
+  { id: 'gpt-image-2.6-sunburst', chi: 'openai', nome: 'GPT Image 2.6', come: '4K · ragionamento alto', prezzo: { '16:9': .10, '1:1': .107 }, op: { qualita: 'high', misura: '4K' } },
   { id: 'gemini-nano-banana-3', chi: 'google', nome: 'Nano Banana 3', come: '4K · ragionamento alto', prezzo: .113, op: { misura: '4K', pensiero: 'alto' } },
   { id: 'gemini-3-pro-image', chi: 'google', nome: 'Nano Banana Pro', come: '2K · ragiona sempre', prezzo: .134, op: { misura: '2K' } },
 ];
@@ -31,7 +33,7 @@ const PM_GRUPPI = [
   { tipo: 'scena', nome: 'Luoghi', per: 'per i luoghi', soggetti: [['s06', 'veduta ampia, tante case piccole'], ['l02', 'interno: luce del camino e persone']] },
   { tipo: 'mappa', nome: 'Mappe del tavolo', per: 'per le mappe del tavolo', soggetti: [['mappa:costa', 'ridipinta dal tuo schizzo: guarda se i luoghi restano al loro posto']] },
   { tipo: 'scontro', nome: 'Mappe degli scontri', per: 'per le mappe degli scontri', soggetti: [['mappa:bm-segheria', 'dall\'alto, senza persone: ci vanno sopra le miniature']] },
-  { tipo: 'personaggio', nome: 'Personaggi', per: 'per i personaggi', soggetti: [['personaggio:marchirosso', 'volto e mantello rosso'], ['personaggio:garaele', 'capelli lunghi: guarda il bordo del ritaglio']] },
+  { tipo: 'personaggio', nome: 'Personaggi', per: 'per i personaggi', soggetti: [['personaggio:marchirosso', 'volto, gesto e mantello rosso'], ['personaggio:garaele', 'capelli lunghi: guarda il bordo del ritaglio']] },
   { tipo: 'oggetto', nome: 'Oggetti', per: 'per gli oggetti', soggetti: [['oggetto:pugnale', 'metallo e rune, visto dall\'alto'], ['oggetto:lanterna', 'luce verde dentro la pietra']] },
 ];
 const PM = { righe: [], scelte: {}, caricato: false, errore: '', occupato: '', ritagli: new Map(), giro: null };
