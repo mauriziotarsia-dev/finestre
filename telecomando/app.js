@@ -9,7 +9,7 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp
 const leggi = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch(e) { return d; } };
 const scrivi = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) {} };
 const euro = n => (n < .1 ? n.toFixed(3) : n.toFixed(2)).replace('.', ',') + ' $';
-const VERSIONE = '7.18';
+const VERSIONE = '7.19';
 /* 8/11 · l'app si aggiorna da sola (Maurizio: «vedo ancora il quadrato con la doppia finestra»: sul telefono restava la
    versione vecchia anche dopo averla chiusa). Quando torna in primo piano, e ogni 10 minuti, chiede al server quale
    app.js c'è adesso; se è un'altra, ricarica (mai mentre un lavoro AI è in corso) */
@@ -468,11 +468,13 @@ function legaCursore(id, fn){ const r = document.getElementById(id); if (!r) ret
    (poi, la sera stessa: Illusionist · Bard · Impostazioni). Si apre su Illusionist; Crea si apre da Paesaggi (Nuovo), le Impostazioni dall'ingranaggio
    in alto a destra. L'ingresso coi medaglioni resta nel codice ma non si apre più */
 /* 8/11 sera (Maurizio: «al massimo Illusionist, Bard e Impostazioni»): i Paesaggi si aprono da Illusionist */
-const SCHEDE = [['finestre','bifora','Illusionist'], ['bard','liuto','Bard'], ['impostazioni','manopole','Impostazioni']];
+/* 27/12 · quarta scheda «DMaster» (Maurizio: «una sezione per creare immagini non per le finestre» → «A · Quarta scheda»):
+   le immagini delle storie di DMaster, generate dal cantiere sul server (js/immagini-dmaster.js) */
+const SCHEDE = [['finestre','bifora','Illusionist'], ['bard','liuto','Bard'], ['dmaster','quadro','DMaster'], ['impostazioni','manopole','Impostazioni']];
 const ALTRE_SCHEDE = ['paesaggi', 'crea'];
 let ultimaPrincipale = 'finestre';
 /* 2/11 · l'app si apre sull'ingresso (bozza E): i cinque medaglioni grandi; da lì si entra nelle schede, la freccia in alto torna */
-let scheda = (location.hash.slice(1) in {finestre:1, bard:1, paesaggi:1, crea:1, impostazioni:1}) ? location.hash.slice(1) : 'finestre';
+let scheda = (location.hash.slice(1) in {finestre:1, bard:1, dmaster:1, paesaggi:1, crea:1, impostazioni:1}) ? location.hash.slice(1) : 'finestre';
 $('#barra').innerHTML = SCHEDE.map(([id, ic, nome]) => `<button data-scheda="${id}">${icona(ic, 22)}<span>${nome}</span></button>`).join('');
 $('#barra').onclick = e => { const b = e.target.closest('[data-scheda]'); if (b) vai(b.dataset.scheda); };
 const app = $('#app');
@@ -489,7 +491,7 @@ function disegnaScheda(){
   document.body.classList.toggle('principale', SCHEDE.some(x => x[0] === scheda));
   const inBarra = scheda === 'crea' || scheda === 'paesaggi' ? 'finestre' : scheda;
   document.querySelectorAll('#barra button').forEach(b => b.setAttribute('aria-current', b.dataset.scheda === inBarra ? 'page' : 'false'));
-  ({ingresso: disegnaIngresso, finestre: disegnaFinestre, bard: disegnaBard, paesaggi: disegnaPaesaggi, crea: disegnaCrea, impostazioni: disegnaImpostazioni})[scheda]();
+  ({ingresso: disegnaIngresso, finestre: disegnaFinestre, bard: disegnaBard, dmaster: disegnaDmaster, paesaggi: disegnaPaesaggi, crea: disegnaCrea, impostazioni: disegnaImpostazioni})[scheda]();
   aggiornaSpia();
 }
 
@@ -3781,6 +3783,7 @@ const AZIONI = {
   luciProva: v => LuciVere.prova(v),
   ricaricaFinestre: () => { if (canale.manda('ricarica')){ rimanda = true; avviso('Le finestre si ricaricano'); } else avviso('Non collegato', true); },
 };
+Object.assign(AZIONI, AZIONI_DM);   /* 27/12 · la scheda DMaster */
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-fai]'); if (!b || b.disabled) return;
   if (comandaDM() && BLOCCATE_DA_DM.has(b.dataset.fai)){ e.preventDefault(); avvisoInMano(); return; }

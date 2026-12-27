@@ -250,6 +250,22 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
 .stile[aria-pressed="true"] b{color:var(--oro-luce)}
 
 /* barra in basso */
+/* 27/12 · la scheda DMaster: le immagini delle storie */
+.dm-numeri{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0 0 8px;font-size:15px;color:var(--crema)}
+.dm-numeri b{font:600 18px var(--display);color:var(--oro-luce);margin-right:3px}
+.dm-numeri .dm-vivo b{color:#9fd3a8} .dm-numeri .dm-male b{color:var(--no)}
+.dm-griglia{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.dm-voce{border:1px solid var(--bordo);border-radius:10px;overflow:hidden;background:var(--pannello);display:flex;flex-direction:column;min-width:0}
+.dm-voce.dm-corso{border-color:#6fae7c} .dm-voce.dm-errore{border-color:rgba(224,138,138,.6)}
+.dm-foto{display:block;width:100%;aspect-ratio:16/10;border:0;padding:0;background:#0b0805;cursor:pointer;color:var(--tenue)}
+.dm-foto:disabled{cursor:default}
+.dm-foto img{width:100%;height:100%;object-fit:cover;display:block}
+.dm-foto span{display:grid;place-items:center;height:100%}
+.dm-dati{padding:8px 9px 9px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.dm-dati b{font-weight:500;font-size:14.5px;line-height:1.2;color:var(--crema);overflow-wrap:anywhere}
+.dm-stato{font-size:13px;color:var(--tenue)}
+.dm-fatta .dm-stato{color:#b9d9a8} .dm-coda .dm-stato{color:var(--oro-luce)} .dm-corso .dm-stato{color:#9fd3a8} .dm-errore .dm-stato{color:var(--no)}
+.dm-err{font-size:12px;color:var(--no);overflow-wrap:anywhere}
 nav.barra{position:fixed;left:0;right:0;bottom:0;z-index:40;height:var(--barra);padding-bottom:env(safe-area-inset-bottom);display:flex;justify-content:center;
   background:linear-gradient(180deg,rgba(11,15,22,.86),rgba(6,8,12,.97));backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid var(--bordo)}
 nav.barra .dentro{display:flex;width:100%;max-width:560px}
@@ -512,6 +528,7 @@ body.si-aperto{overflow:hidden}
 <script src="../js/bard.js?v=23"></script>
 <script src="../js/meteo.js?v=1"></script>
 <script src="../js/ascolto.js?v=2"></script>
-<script src="app.js?v=7.18"></script>
+<script src="../js/immagini-dmaster.js?v=3"></script>
+<script src="app.js?v=7.19"></script>
 </body>
 </html>
