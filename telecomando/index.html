@@ -266,6 +266,25 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
 .dm-stato{font-size:13px;color:var(--tenue)}
 .dm-fatta .dm-stato{color:#b9d9a8} .dm-coda .dm-stato{color:var(--oro-luce)} .dm-corso .dm-stato{color:#9fd3a8} .dm-errore .dm-stato{color:var(--no)}
 .dm-err{font-size:12px;color:var(--no);overflow-wrap:anywhere}
+/* 27/12 · la prova dei modelli */
+.dm-pagine{margin:0 0 14px}
+.pm-soggetto{margin:0 0 16px} .pm-soggetto p{margin:0 0 8px} .pm-soggetto p b{display:block;font-weight:500;color:var(--crema)} .pm-soggetto p small{color:var(--tenue);font-size:13px}
+.pm-quattro{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.pm-casella{display:block;padding:0;border:1px solid var(--bordo);border-radius:10px;overflow:hidden;background:var(--pannello);text-align:left;color:var(--crema);cursor:pointer;min-width:0}
+.pm-casella:disabled{cursor:default} .pm-casella.vince{border-color:var(--oro-luce);box-shadow:0 0 0 1px var(--oro-luce)}
+.pm-foto{display:block;aspect-ratio:16/9;background:#0b0805} .pm-foto img{width:100%;height:100%;object-fit:cover;display:block}
+.pm-foto i{display:grid;place-items:center;height:100%;font-style:normal;font-size:13px;color:var(--tenue)} .pm-foto i.male{color:var(--no)} .pm-st-corso .pm-foto i{color:#9fd3a8}
+.pm-personaggio .pm-foto{aspect-ratio:2/3} .pm-oggetto .pm-foto{aspect-ratio:1}
+.pm-personaggio .pm-foto,.pm-oggetto .pm-foto,#pmVista .pm-personaggio>div,#pmVista .pm-oggetto>div{background:radial-gradient(circle at 50% 40%,#5b4a36,#1c150e)}
+.pm-personaggio .pm-foto img,.pm-oggetto .pm-foto img{object-fit:contain}
+.pm-nome{display:block;padding:7px 9px 8px} .pm-nome b{display:block;font-weight:500;font-size:14px;line-height:1.2} .pm-nome small{color:var(--tenue);font-size:12.5px}
+.pm-chi{margin:14px 0 8px;color:var(--crema)} .pm-scelte{display:flex;flex-wrap:wrap;gap:8px}
+#pmVista{position:fixed;inset:0;z-index:90;background:#050403;display:flex;flex-direction:column;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+#pmVista header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;color:var(--crema)} #pmVista header button{display:grid;place-items:center;flex:none;padding:0;width:44px;height:44px;border-radius:50%;border:1px solid var(--bordo);background:none;color:inherit}
+.pm-nastro{flex:1;min-height:0;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch}
+.pm-nastro figure{flex:0 0 100%;margin:0;scroll-snap-align:center;scroll-snap-stop:always;display:flex;flex-direction:column;min-width:0}
+.pm-nastro figure>div{flex:1;min-height:0;display:grid;place-items:center} .pm-nastro img{max-width:100%;max-height:100%;object-fit:contain;display:block;min-height:0}
+.pm-nastro figcaption{padding:12px 16px 14px;color:var(--crema)} .pm-nastro figcaption b{display:block;font-weight:500;font-size:17px} .pm-nastro figcaption small{color:var(--tenue)} .pm-nastro figcaption span{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px} .pm-nastro a.btn{text-decoration:none}
 nav.barra{position:fixed;left:0;right:0;bottom:0;z-index:40;height:var(--barra);padding-bottom:env(safe-area-inset-bottom);display:flex;justify-content:center;
   background:linear-gradient(180deg,rgba(11,15,22,.86),rgba(6,8,12,.97));backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid var(--bordo)}
 nav.barra .dentro{display:flex;width:100%;max-width:560px}
@@ -528,7 +547,8 @@ body.si-aperto{overflow:hidden}
 <script src="../js/bard.js?v=23"></script>
 <script src="../js/meteo.js?v=1"></script>
 <script src="../js/ascolto.js?v=2"></script>
-<script src="../js/immagini-dmaster.js?v=3"></script>
-<script src="app.js?v=7.21"></script>
+<script src="../js/immagini-dmaster.js?v=4"></script>
+<script src="../js/prova-modelli.js?v=1"></script>
+<script src="app.js?v=7.22"></script>
 </body>
 </html>

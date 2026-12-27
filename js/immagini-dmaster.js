@@ -13,7 +13,7 @@
      · le chiavi AI di questo telefono si possono portare sul server con un tocco (Vault, cifrate).
    ═════════════════════════════════════════════════════════════════════════════ */
 const DM = { elenchi: [], scelta: leggiDM('dm-storia', ''), righe: [], chiavi: null, armato: null, armT: null, occupato: '',
-  filtro: 'tutte', errore: '', detto: '', caricato: false, giro: null, chiedendo: false };
+  filtro: 'tutte', errore: '', detto: '', caricato: false, giro: null, chiedendo: false, pagina: leggiDM('dm-pagina', 'storia') };
 const DM_FUNZIONE = SUPABASE_URL + '/functions/v1/cantiere-immagini';
 const DM_GRUPPI = [['mappa', 'Mappe del tavolo'], ['scena', 'Luoghi (la TV)'], ['personaggio', 'Personaggi'], ['oggetto', 'Oggetti'], ['scontro', 'Mappe degli scontri']];
 const DM_PAROLA = { fatta: 'pronta', 'da-fare': 'da fare', coda: 'in coda', corso: 'la sto facendo', errore: 'non è riuscita' };
@@ -30,7 +30,18 @@ function dmCosto(){
   if (k.google) return { min: 0.134, max: 0.134, chi: 'Gemini' };
   return null;
 }
-function dmStima(n){ const p = dmCosto(); if (!p || !n) return ''; return p.min === p.max ? 'circa ' + dmSoldi(n * p.min) : 'tra ' + dmSoldi(n * p.min) + ' e ' + dmSoldi(n * p.max); }
+function dmChiFa(p){
+  const scelti = PM_GRUPPI.filter(g => PM.scelte[g.tipo] && pmModello(PM.scelte[g.tipo].modello));
+  if (scelti.length) return '. ' + scelti.map(g => g.nome + ': ' + pmModello(PM.scelte[g.tipo].modello).nome).join(' · ') + (scelti.length < PM_GRUPPI.length ? ' · gli altri tipi: il modello di partenza' : '');
+  return p ? ` · il modello non è ancora scelto: prima conviene la «Prova dei modelli»` : '';
+}
+/* il costo di queste voci: se per quel tipo c'è un vincitore della prova, il suo prezzo; se no la forbice di partenza */
+function dmStima(voci){
+  const p = dmCosto(); if (!p || !voci || !voci.length) return '';
+  let min = 0, max = 0;
+  for (const v of voci){ const sc = PM.scelte[v.tipo], m = sc && pmModello(sc.modello); min += m ? m.costo : p.min; max += m ? m.costo : p.max; }
+  return max - min < .005 ? 'circa ' + dmSoldi(max) : 'tra ' + dmSoldi(min) + ' e ' + dmSoldi(max);
+}
 
 function dmStoria(){ return DM.elenchi.find(e => e.campaign_id === DM.scelta) || DM.elenchi[0] || null; }
 
@@ -71,6 +82,7 @@ async function dmCarica(){
       if (r.error) throw new Error(r.error.message);
       DM.righe = r.data || [];
     }
+    await pmCarica();
     DM.errore = ''; DM.caricato = true;
   } catch(e){ DM.errore = String((e && e.message) || e); DM.caricato = true; }
   finally { DM.chiedendo = false; }
@@ -93,7 +105,7 @@ async function dmChiama(azione, corpo){
 function dmGira(){
   if (scheda !== 'dmaster'){ clearTimeout(DM.giro); DM.giroQuando = 0; return; }
   const c = dmConto(dmVoci());
-  const quando = Date.now() + (c.coda + c.corso ? 5000 : 30000);
+  const quando = Date.now() + (c.coda + c.corso || (DM.pagina === 'prova' && pmAttiva()) ? 5000 : 30000);
   if (DM.giroQuando && DM.giroQuando <= quando) return;
   clearTimeout(DM.giro); DM.giroQuando = quando;
   DM.giro = setTimeout(async () => { DM.giroQuando = 0; if (scheda !== 'dmaster') return; await dmCarica(); if (scheda === 'dmaster') disegnaDmaster(true); }, quando - Date.now());
@@ -124,7 +136,7 @@ function disegnaDmaster(soloRidisegna){
   const attivo = c.coda + c.corso > 0;
 
   const chiavi = haChiavi
-    ? `<p class="nota" style="margin:0">Chiavi sul server: ${[DM.chiavi.openai && 'OpenAI', DM.chiavi.google && 'Gemini'].filter(Boolean).join(' e ')}${p ? ` · le immagini le fa ${p.chi}, ${p.min === p.max ? 'circa ' + dmSoldi(p.min) : dmSoldi(p.min) + '–' + dmSoldi(p.max)} l'una` : ''}.</p>`
+    ? `<p class="nota" style="margin:0">Chiavi sul server: ${[DM.chiavi.openai && 'OpenAI', DM.chiavi.google && 'Gemini'].filter(Boolean).join(' e ')}${dmChiFa(p)}.</p>`
     : telHa
       ? `<p style="margin:0 0 10px">Sul server non ci sono ancora le chiavi AI. Questo telefono le ha: portale sul server una volta. Viaggiano cifrate e nessuno le rilegge.</p>
          <button class="btn oro piena" data-fai="dmChiavi" ${DM.occupato ? 'disabled' : ''}>${icona('chiave', 18)}${DM.occupato === 'chiavi' ? 'Le porto…' : 'Porta le chiavi sul server'}</button>`
@@ -142,18 +154,23 @@ function disegnaDmaster(soloRidisegna){
         <button class="dm-foto" data-fai="dmGrande" data-v="${esc(v.chiave)}" ${v.url ? '' : 'disabled'} aria-label="${esc(v.nome)}">${v.url ? `<img alt="" loading="lazy" src="${esc(v.url)}">` : `<span>${v.stato === 'corso' ? '…' : icona('quadro', 26)}</span>`}</button>
         <div class="dm-dati"><b>${esc(v.nome)}</b><small class="dm-stato">${DM_PAROLA[v.stato]}</small>
           ${v.stato === 'errore' && v.errore ? `<small class="dm-err">${esc(v.errore)}</small>` : ''}
-          ${haChiavi && v.stato !== 'coda' && v.stato !== 'corso' ? `<button class="btn piccolo${DM.armato === v.chiave ? ' pericolo' : ''}" data-fai="dmUna" data-v="${esc(v.chiave)}" ${DM.occupato ? 'disabled' : ''}>${DM.occupato === v.chiave ? '…' : DM.armato === v.chiave ? 'Tocca ancora (' + (dmStima(1) || 'costa') + ')' : v.stato === 'fatta' ? 'Rigenera' : 'Genera'}</button>` : ''}
+          ${haChiavi && v.stato !== 'coda' && v.stato !== 'corso' ? `<button class="btn piccolo${DM.armato === v.chiave ? ' pericolo' : ''}" data-fai="dmUna" data-v="${esc(v.chiave)}" ${DM.occupato ? 'disabled' : ''}>${DM.occupato === v.chiave ? '…' : DM.armato === v.chiave ? 'Tocca ancora (' + (dmStima([v]) || 'costa') + ')' : v.stato === 'fatta' ? 'Rigenera' : 'Genera'}</button>` : ''}
         </div></div>`).join('')}</div></div>`;
   }).join('');
 
-  s.innerHTML = intesta + `
+  const pagine = st ? `<div class="pillole dm-pagine">${[['storia', 'Le immagini'], ['prova', 'Prova dei modelli']].map(([k, n]) => `<button class="pillola" data-fai="dmPagina" data-v="${k}" aria-pressed="${DM.pagina === k}">${n}</button>`).join('')}</div>` : '';
+  if (st && DM.pagina === 'prova'){
+    s.innerHTML = intesta + pagine + (haChiavi ? '' : `<div class="sezione pannello">${chiavi}</div>`) + pmPannello();
+    pmDopo(); dmGira(); return;
+  }
+  s.innerHTML = intesta + pagine + `
     <div class="sezione pannello">${chiavi}</div>
     ${!st ? `<div class="sezione pannello"><p style="margin:0">Non vedo ancora storie di DMaster su questo account. Apri una volta la Regia della storia in DMaster Stage (entrato con lo stesso account): l'elenco delle immagini arriva qui da solo.</p></div>` : `
     <div class="sezione pannello">
       <p style="margin:0 0 6px"><b>${esc(st.titolo || st.campaign_id)}</b></p>
       <p class="dm-numeri"><span><b>${c.fatte}</b> pronte</span><span><b>${c.daFare}</b> da fare</span>${c.coda ? `<span><b>${c.coda}</b> in coda</span>` : ''}${c.corso ? `<span class="dm-vivo"><b>${c.corso}</b> in corso</span>` : ''}${c.errori ? `<span class="dm-male"><b>${c.errori}</b> non riuscite</span>` : ''}</p>
       <div class="barra-av"><i style="width:${Math.round(100 * c.fatte / Math.max(1, c.tutte))}%"></i></div>
-      ${daFare.length && haChiavi ? `<button class="btn ${DM.armato === 'tutte' ? 'pericolo' : 'oro'} piena" style="margin-top:12px" data-fai="dmTutte" ${DM.occupato ? 'disabled' : ''}>${icona('scintilla', 18)}${DM.occupato === 'tutte' ? 'Metto in coda…' : DM.armato === 'tutte' ? 'Tocca ancora: ' + daFare.length + ' immagini, ' + dmStima(daFare.length) : 'Genera le ' + daFare.length + ' che mancano'}</button>` : ''}
+      ${daFare.length && haChiavi ? `<button class="btn ${DM.armato === 'tutte' ? 'pericolo' : 'oro'} piena" style="margin-top:12px" data-fai="dmTutte" ${DM.occupato ? 'disabled' : ''}>${icona('scintilla', 18)}${DM.occupato === 'tutte' ? 'Metto in coda…' : DM.armato === 'tutte' ? 'Tocca ancora: ' + daFare.length + ' immagini, ' + dmStima(daFare) : 'Genera le ' + daFare.length + ' che mancano'}</button>` : ''}
       ${attivo ? `<button class="btn piena" style="margin-top:8px" data-fai="dmFerma" ${DM.occupato ? 'disabled' : ''}>Ferma la coda</button><p class="nota">Le fa il server, due alla volta: puoi chiudere l'app. DMaster le trova da sola.</p>` : ''}
       ${DM.detto ? `<p class="nota" style="color:var(--ok)">${esc(DM.detto)}</p>` : ''}
       ${DM.errore ? `<p class="nota" style="color:var(--no)">${esc(DM.errore)}</p>` : ''}
