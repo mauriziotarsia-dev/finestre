@@ -39,7 +39,7 @@ function dmChiFa(p){
 function dmStima(voci){
   const p = dmCosto(); if (!p || !voci || !voci.length) return '';
   let min = 0, max = 0;
-  for (const v of voci){ const sc = PM.scelte[v.tipo], m = sc && pmModello(sc.modello); min += m ? m.costo : p.min; max += m ? m.costo : p.max; }
+  for (const v of voci){ const sc = PM.scelte[v.tipo], m = sc && pmModello(sc.modello); min += m ? pmPrezzo(m, v) : p.min; max += m ? pmPrezzo(m, v) : p.max; }
   return max - min < .005 ? 'circa ' + dmSoldi(max) : 'tra ' + dmSoldi(min) + ' e ' + dmSoldi(max);
 }
 

@@ -5,19 +5,28 @@
    paesaggi, mappe, oggetti e personaggi?» → «A · Due giri»: prima i modelli (8 soggetti × 4 modelli), poi qualità,
    risoluzione e stile solo sul vincitore di ogni tipo.
 
-   · Gli stessi testi veri della storia, con ogni modello, alle stesse condizioni (qualità alta, luoghi e mappe a 2K).
+   · Gli stessi testi veri della storia, con ogni modello, a parità di prezzo.
    · Li fa il server (funzione «cantiere-immagini», campo «opzioni»): ogni riga chiede il suo modello e non ripiega su
      un altro. Le righe stanno a parte (campagna «prova:<storia>»), quindi non finiscono nella storia.
    · Si spende solo col doppio tocco; si può fare un tipo alla volta.
    · La scelta va in «scelte_immagini» (account × tipo): da lì in poi il server usa quel modello per quel tipo.
    ═════════════════════════════════════════════════════════════════════════════ */
-/* prezzi a immagine letti il 19/12/2026 (qualità alta, 2K) */
+/* 27/12, 20:14 · Maurizio: «Io farei a parità di prezzo. Se ci sono modelli che garantiscono migliore qualità a stesso
+   prezzo, teniamo quella come barra». La barra è circa 11 centesimi a immagine: lì tre modelli su quattro fanno il 4K.
+   Ognuno sta al meglio che dà a quel prezzo:
+     · GPT Image 2.5 e 2.6: 4K a qualità alta (xhigh e max costano 1,8 e 4 volte tanto); la 2.6 ragiona già al massimo
+     · Nano Banana 3: 4K col ragionamento alto (di suo sta sul medio)
+     · Nano Banana Pro: 2K, 13 centesimi: meno di così non costa, quindi è lui a doversi guadagnare il prezzo in più
+   Prezzi pubblicati, letti il 27/12/2026, per formato (il prezzo OpenAI in verticale è una stima). */
 const PM_MODELLI = [
-  { id: 'gpt-image-2.5-sunburst', chi: 'openai', nome: 'GPT Image 2.5', sotto: 'Sunburst · OpenAI', costo: .05 },
-  { id: 'gpt-image-2.6-sunburst', chi: 'openai', nome: 'GPT Image 2.6', sotto: 'Sunburst · OpenAI', costo: .06 },
-  { id: 'gemini-nano-banana-3', chi: 'google', nome: 'Nano Banana 3', sotto: 'Google', costo: .0504 },
-  { id: 'gemini-3-pro-image', chi: 'google', nome: 'Nano Banana Pro', sotto: 'Google', costo: .134 },
+  { id: 'gpt-image-2.5-sunburst', chi: 'openai', nome: 'GPT Image 2.5', come: '4K · qualità alta', prezzo: { '16:9': .10, '2:3': .083, '1:1': .107 }, op: { qualita: 'high', misura: '4K' } },
+  { id: 'gpt-image-2.6-sunburst', chi: 'openai', nome: 'GPT Image 2.6', come: '4K · ragionamento alto', prezzo: { '16:9': .10, '2:3': .083, '1:1': .107 }, op: { qualita: 'high', misura: '4K' } },
+  { id: 'gemini-nano-banana-3', chi: 'google', nome: 'Nano Banana 3', come: '4K · ragionamento alto', prezzo: .113, op: { misura: '4K', pensiero: 'alto' } },
+  { id: 'gemini-3-pro-image', chi: 'google', nome: 'Nano Banana Pro', come: '2K · ragiona sempre', prezzo: .134, op: { misura: '2K' } },
 ];
+const pmPrezzo = (m, voce) => typeof m.prezzo === 'number' ? m.prezzo : m.prezzo[(voce && voce.aspect) || '16:9'] || m.prezzo['16:9'];
+/* le 4K pesano decine di MB: in pagina va una copia ridotta fatta dal server, l'originale si apre a parte */
+const pmMini = (url, w, q = 85, originale = false) => /\/storage\/v1\/object\/public\//.test(url || '') ? url.replace('/storage/v1/object/public/', '/storage/v1/render/image/public/') + `?width=${w}&quality=${q}&resize=contain${originale ? '&format=origin' : ''}` : url;
 const PM_GRUPPI = [
   { tipo: 'scena', nome: 'Luoghi', per: 'per i luoghi', soggetti: [['s06', 'veduta ampia, tante case piccole'], ['l02', 'interno: luce del camino e persone']] },
   { tipo: 'mappa', nome: 'Mappe del tavolo', per: 'per le mappe del tavolo', soggetti: [['mappa:costa', 'ridipinta dal tuo schizzo: guarda se i luoghi restano al loro posto']] },
@@ -66,7 +75,7 @@ function pmCaselle(gruppo){
   return out;
 }
 const pmDaFare = gruppo => pmCaselle(gruppo).filter(c => (c.stato === 'da-fare' || c.stato === 'errore') && pmHa(c.m));
-const pmTotale = cs => cs.reduce((a, c) => a + c.m.costo, 0);
+const pmTotale = cs => cs.reduce((a, c) => a + pmPrezzo(c.m, c.voce), 0);
 
 /* ── il ritaglio dal fondo verde (Nano Banana Pro non fa la trasparenza): lo stesso metodo di scontorno.js di
       DMaster, qui solo per mostrare la figura com'è davvero nell'app ── */
@@ -96,7 +105,7 @@ async function pmRitaglia(url){
   if (PM.ritagli.has(url)) return PM.ritagli.get(url);
   PM.ritagli.set(url, null);
   try {
-    const bmp = await createImageBitmap(await (await fetch(url)).blob());
+    const bmp = await createImageBitmap(await (await fetch(pmMini(url, 1100, 95, true))).blob());
     const k = Math.min(1, 1400 / Math.max(bmp.width, bmp.height)), cv = document.createElement('canvas');
     cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
     const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(bmp, 0, 0, cv.width, cv.height);
@@ -107,9 +116,9 @@ async function pmRitaglia(url){
   document.querySelectorAll('img[data-ritaglio]').forEach(i => { if (i.dataset.ritaglio === url) i.src = PM.ritagli.get(url); });
   return PM.ritagli.get(url);
 }
-const pmImg = (c, extra = '') => c.ritaglio
-  ? `<img alt="" ${extra} data-ritaglio="${esc(c.url)}" src="${esc(PM.ritagli.get(c.url) || c.url)}">`
-  : `<img alt="" ${extra} src="${esc(c.url)}">`;
+const pmImg = (c, extra = '', w = 640) => c.ritaglio
+  ? `<img alt="" ${extra} data-ritaglio="${esc(c.url)}" src="${esc(PM.ritagli.get(c.url) || pmMini(c.url, w))}">`
+  : `<img alt="" ${extra} src="${esc(pmMini(c.url, w, w > 1000 ? 92 : 85))}">`;
 
 function pmPannello(){
   const st = dmStoria(); if (!st) return '';
@@ -128,7 +137,7 @@ function pmPannello(){
       return `<div class="pm-soggetto"><p><b>${esc(qui[0].voce.nome)}</b><small>${esc(perche)}</small></p>
         <div class="pm-quattro pm-${g.tipo}">${qui.map(c => `<button class="pm-casella pm-st-${c.stato}${sc && sc.id === c.m.id ? ' vince' : ''}" data-fai="pmGrande" data-v="${esc(pmChiave(c.soggetto, c.m.id))}" ${c.url ? '' : 'disabled'}>
           <span class="pm-foto">${c.url ? pmImg(c, 'loading="lazy"') : c.stato === 'corso' ? '<i>la sta facendo…</i>' : c.stato === 'coda' ? '<i>in coda</i>' : c.stato === 'errore' ? '<i class="male">non riuscita</i>' : pmHa(c.m) ? '<i>da fare</i>' : '<i>manca la chiave</i>'}</span>
-          <span class="pm-nome"><b>${esc(c.m.nome)}</b><small>${dmSoldi(c.m.costo)}${c.sec ? ' · ' + c.sec + ' s' : ''}</small></span></button>`).join('')}</div>
+          <span class="pm-nome"><b>${esc(c.m.nome)}</b><small>${esc(c.m.come)}</small><small>${dmSoldi(pmPrezzo(c.m, c.voce))}${c.sec ? ' · ' + c.sec + ' s' : ''}</small></span></button>`).join('')}</div>
         ${qui.filter(c => c.stato === 'errore' && c.errore).map(c => `<p class="dm-err">${esc(c.m.nome)}: ${esc(c.errore)}</p>`).join('')}</div>`;
     }).join('');
     return `<div class="sezione pannello pm-gruppo" data-tipo="${g.tipo}">${titolo('quadro', g.nome, sc ? 'vince ' + sc.nome : '')}
@@ -138,8 +147,8 @@ function pmPannello(){
   }).join('');
 
   return `<div class="sezione pannello">
-      <p style="margin:0 0 8px"><b>Le stesse immagini, con quattro modelli</b></p>
-      <p class="nota" style="margin:0 0 8px">Otto soggetti veri della storia, tutti a qualità alta. Tocca un'immagine per vederla grande e scorri per confrontarla con le altre. Poi scegli chi vince per ogni tipo: da lì in poi il server usa quel modello.</p>
+      <p style="margin:0 0 8px"><b>Le stesse immagini, quattro modelli, stesso prezzo</b></p>
+      <p class="nota" style="margin:0 0 8px">Circa 11 centesimi a immagine, e ogni modello al meglio che dà a quel prezzo. Nano Banana Pro costa un po' di più e si ferma al 2K: vince solo se è chiaramente più bello. Tocca un'immagine per vederla grande e scorri fra i modelli, poi scegli chi vince per ogni tipo: diventa la barra, e il server usa quello.</p>
       <p class="dm-numeri"><span><b>${n('fatta')}</b> pronte</span>${mancano.length ? `<span><b>${mancano.length}</b> da fare</span>` : ''}${n('coda') ? `<span><b>${n('coda')}</b> in coda</span>` : ''}${n('corso') ? `<span class="dm-vivo"><b>${n('corso')}</b> in corso</span>` : ''}${n('errore') ? `<span class="dm-male"><b>${n('errore')}</b> non riuscite</span>` : ''}</p>
       <div class="barra-av"><i style="width:${Math.round(100 * n('fatta') / Math.max(1, tutte.length))}%"></i></div>
       ${tasto('pm:tutto', mancano, mancano.length === tutte.length ? `Fai tutta la prova: ${mancano.length} immagini` : `Fai le ${mancano.length} che mancano`)}
@@ -148,7 +157,7 @@ function pmPannello(){
       ${DM.detto ? `<p class="nota" style="color:var(--ok)">${esc(DM.detto)}</p>` : ''}
       ${PM.errore ? `<p class="nota" style="color:var(--no)">${esc(PM.errore)}</p>` : ''}
     </div>${gruppi}
-    <div class="sezione pannello"><p class="nota" style="margin:0">${scelti === PM_GRUPPI.length ? 'Hai scelto per tutti e cinque i tipi. Il secondo giro (qualità, risoluzione, stile) parte da questi vincitori.' : `Scelti ${scelti} tipi su ${PM_GRUPPI.length}. Dopo viene il secondo giro: qualità, risoluzione e stile, solo sui vincitori.`}</p></div>`;
+    <div class="sezione pannello"><p class="nota" style="margin:0">${scelti === PM_GRUPPI.length ? 'Hai scelto per tutti e cinque i tipi. Sono la barra: il secondo giro (stile, e qualità più alta dove può valere la spesa) si misura contro questi.' : `Scelti ${scelti} tipi su ${PM_GRUPPI.length}. Dopo viene il secondo giro: stile, e qualità più alta dove può valere la spesa, contro i vincitori.`}</p></div>`;
 }
 /* dopo ogni disegno: i ritagli dal verde */
 function pmDopo(){ document.querySelectorAll('#s-dmaster img[data-ritaglio], #pmVista img[data-ritaglio]').forEach(i => { if (!PM.ritagli.has(i.dataset.ritaglio)) pmRitaglia(i.dataset.ritaglio); }); }
@@ -161,7 +170,7 @@ function pmApri(k){
   const cs = tutte.filter(c => c.soggetto === qui.soggetto && c.url), sc = PM.scelte[qui.gruppo.tipo];
   const d = document.createElement('div'); d.id = 'pmVista'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'Confronto: ' + qui.voce.nome);
   d.innerHTML = `<header><b>${esc(qui.voce.nome)}</b><button data-fai="pmChiudi" aria-label="Chiudi">${icona('chiudi', 20)}</button></header>
-    <div class="pm-nastro">${cs.map((c, i) => `<figure class="pm-${c.gruppo.tipo}"><div>${pmImg(c)}</div><figcaption><b>${esc(c.m.nome)}</b><small>${i + 1} di ${cs.length} · ${dmSoldi(c.m.costo)}${c.sec ? ' · ' + c.sec + ' s' : ''}</small>
+    <div class="pm-nastro">${cs.map((c, i) => `<figure class="pm-${c.gruppo.tipo}"><div>${pmImg(c, '', 1600)}</div><figcaption><b>${esc(c.m.nome)}</b><small>${i + 1} di ${cs.length} · ${esc(c.m.come)} · ${dmSoldi(pmPrezzo(c.m, c.voce))}${c.sec ? ' · ' + c.sec + ' s' : ''}</small>
       <span><button class="btn piccolo${sc && sc.modello === c.m.id ? ' oro' : ''}" data-fai="pmVince" data-v="${esc(c.gruppo.tipo + '|' + c.m.id)}">${sc && sc.modello === c.m.id ? 'Vince ' : 'Fai vincere '}${esc(c.gruppo.per)}</button><a class="btn piccolo" href="${esc(c.url)}" target="_blank" rel="noopener">A grandezza piena</a></span></figcaption></figure>`).join('')}</div>`;
   document.body.appendChild(d); pmDopo();
   const nastro = d.querySelector('.pm-nastro'), i = cs.findIndex(c => c.m.id === qui.m.id);
@@ -177,7 +186,7 @@ const AZIONI_PM = {
     const cs = pmDaFare(id === 'pm:tutto' ? null : id.slice(3)); if (!cs.length) return;
     PM.occupato = id; PM.errore = ''; disegnaDmaster(true);
     try {
-      const voci = cs.map(c => ({ chiave: pmChiave(c.soggetto, c.m.id), nome: c.voce.nome + ' · ' + c.m.nome, tipo: c.voce.tipo, prompt: c.voce.prompt, kind: c.voce.kind, aspect: c.voce.aspect, trasparente: c.voce.trasparente, schizzo: c.voce.schizzo, opzioni: { modello: c.m.id, qualita: 'high', misura: '2K' } }));
+      const voci = cs.map(c => ({ chiave: pmChiave(c.soggetto, c.m.id), nome: c.voce.nome + ' · ' + c.m.nome, tipo: c.voce.tipo, prompt: c.voce.prompt, kind: c.voce.kind, aspect: c.voce.aspect, trasparente: c.voce.trasparente, schizzo: c.voce.schizzo, opzioni: Object.assign({ modello: c.m.id }, c.m.op) }));
       const r = await dmChiama('accoda', { campaign_id: pmCampagna(), voci });
       dmDici(r.accodate + ' messe in coda.'); await pmCarica();
     } catch(e){ PM.errore = String((e && e.message) || e); }
@@ -190,7 +199,7 @@ const AZIONI_PM = {
     finally { PM.occupato = ''; disegnaDmaster(true); }
   },
   pmVince: async v => {
-    const [tipo, modello] = v.split('|'), prima = PM.scelte[tipo], op = { modello, qualita: 'high', misura: '2K' };
+    const [tipo, modello] = v.split('|'), prima = PM.scelte[tipo], op = Object.assign({ modello }, (pmModello(modello) || {}).op);
     PM.scelte[tipo] = op; pmChiudi(); disegnaDmaster(true);
     try { const { error } = await Accesso.sb.from('scelte_immagini').upsert({ tipo, opzioni: op, updated_at: new Date().toISOString() }, { onConflict: 'owner,tipo' }); if (error) throw new Error(error.message); }
     catch(e){ if (prima) PM.scelte[tipo] = prima; else delete PM.scelte[tipo]; PM.errore = 'Scelta non salvata: ' + String((e && e.message) || e); disegnaDmaster(true); }
