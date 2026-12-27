@@ -21,11 +21,15 @@
    Formati (Maurizio, 20:21): luoghi, mappe e personaggi in 16:9 (i personaggi ritagliati, larghi quanto la TV); gli
    oggetti quadrati e ritagliati, perché la stessa immagine va sul tavolo quando si trovano e poi nello zaino. */
 const PM_MODELLI = [
-  { id: 'gpt-image-2.5-sunburst', chi: 'openai', nome: 'GPT Image 2.5', come: '4K · qualità alta', prezzo: { '16:9': .10, '1:1': .107 }, op: { qualita: 'high', misura: '4K' } },
+  { id: 'gpt-image-2.5-sunburst', chi: 'openai', nome: 'GPT Image 2.5', come: '4K · qualità alta', prezzo: { '16:9': .10, '1:1': .107 }, op: { qualita: 'high', misura: '4K' },
+    /* 27/12, 22:05 · Maurizio: «A · La nuova»: in 4K il terreno visto dall'alto prende una trama a maglia; stesso prezzo, meno pixel, trama quasi sparita */
+    per: { scontro: { come: '2560×1440 · qualità più alta', op: { qualita: 'xhigh', misura: '2.5K' } } } },
   { id: 'gpt-image-2.6-sunburst', chi: 'openai', nome: 'GPT Image 2.6', come: '4K · ragionamento alto', prezzo: { '16:9': .10, '1:1': .107 }, op: { qualita: 'high', misura: '4K' } },
   { id: 'gemini-nano-banana-3', chi: 'google', nome: 'Nano Banana 3', come: '4K · ragionamento alto', prezzo: .113, op: { misura: '4K', pensiero: 'alto' } },
   { id: 'gemini-3-pro-image', chi: 'google', nome: 'Nano Banana Pro', come: '2K · ragiona sempre', prezzo: .134, op: { misura: '2K' } },
 ];
+/* come lavora un modello su un tipo d'immagine: di solito uguale per tutti, salvo dove la prova ha detto altro */
+const pmCome = (m, tipo) => ((m.per && m.per[tipo]) || m).come, pmOp = (m, tipo) => ((m.per && m.per[tipo]) || m).op;
 const pmPrezzo = (m, voce) => typeof m.prezzo === 'number' ? m.prezzo : m.prezzo[(voce && voce.aspect) || '16:9'] || m.prezzo['16:9'];
 /* le 4K pesano decine di MB: in pagina va una copia ridotta fatta dal server, l'originale si apre a parte */
 const pmMini = (url, w, q = 85, originale = false) => /\/storage\/v1\/object\/public\//.test(url || '') ? url.replace('/storage/v1/object/public/', '/storage/v1/render/image/public/') + `?width=${w}&quality=${q}&resize=contain${originale ? '&format=origin' : ''}` : url;
@@ -139,7 +143,7 @@ function pmPannello(){
       return `<div class="pm-soggetto"><p><b>${esc(qui[0].voce.nome)}</b><small>${esc(perche)}</small></p>
         <div class="pm-quattro pm-${g.tipo}">${qui.map(c => `<button class="pm-casella pm-st-${c.stato}${sc && sc.id === c.m.id ? ' vince' : ''}" data-fai="pmGrande" data-v="${esc(pmChiave(c.soggetto, c.m.id))}" ${c.url ? '' : 'disabled'}>
           <span class="pm-foto">${c.url ? pmImg(c, 'loading="lazy"') : c.stato === 'corso' ? '<i>la sta facendo…</i>' : c.stato === 'coda' ? '<i>in coda</i>' : c.stato === 'errore' ? '<i class="male">non riuscita</i>' : pmHa(c.m) ? '<i>da fare</i>' : '<i>manca la chiave</i>'}</span>
-          <span class="pm-nome"><b>${esc(c.m.nome)}</b><small>${esc(c.m.come)}</small><small>${dmSoldi(pmPrezzo(c.m, c.voce))}${c.sec ? ' · ' + c.sec + ' s' : ''}</small></span></button>`).join('')}</div>
+          <span class="pm-nome"><b>${esc(c.m.nome)}</b><small>${esc(pmCome(c.m, c.gruppo.tipo))}</small><small>${dmSoldi(pmPrezzo(c.m, c.voce))}${c.sec ? ' · ' + c.sec + ' s' : ''}</small></span></button>`).join('')}</div>
         ${qui.filter(c => c.stato === 'errore' && c.errore).map(c => `<p class="dm-err">${esc(c.m.nome)}: ${esc(c.errore)}</p>`).join('')}</div>`;
     }).join('');
     return `<div class="sezione pannello pm-gruppo" data-tipo="${g.tipo}">${titolo('quadro', g.nome, sc ? 'vince ' + sc.nome : '')}
@@ -172,7 +176,7 @@ function pmApri(k){
   const cs = tutte.filter(c => c.soggetto === qui.soggetto && c.url), sc = PM.scelte[qui.gruppo.tipo];
   const d = document.createElement('div'); d.id = 'pmVista'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'Confronto: ' + qui.voce.nome);
   d.innerHTML = `<header><b>${esc(qui.voce.nome)}</b><button data-fai="pmChiudi" aria-label="Chiudi">${icona('chiudi', 20)}</button></header>
-    <div class="pm-nastro">${cs.map((c, i) => `<figure class="pm-${c.gruppo.tipo}"><div>${pmImg(c, '', 1600)}</div><figcaption><b>${esc(c.m.nome)}</b><small>${i + 1} di ${cs.length} · ${esc(c.m.come)} · ${dmSoldi(pmPrezzo(c.m, c.voce))}${c.sec ? ' · ' + c.sec + ' s' : ''}</small>
+    <div class="pm-nastro">${cs.map((c, i) => `<figure class="pm-${c.gruppo.tipo}"><div>${pmImg(c, '', 1600)}</div><figcaption><b>${esc(c.m.nome)}</b><small>${i + 1} di ${cs.length} · ${esc(pmCome(c.m, c.gruppo.tipo))} · ${dmSoldi(pmPrezzo(c.m, c.voce))}${c.sec ? ' · ' + c.sec + ' s' : ''}</small>
       <span><button class="btn piccolo${sc && sc.modello === c.m.id ? ' oro' : ''}" data-fai="pmVince" data-v="${esc(c.gruppo.tipo + '|' + c.m.id)}">${sc && sc.modello === c.m.id ? 'Vince ' : 'Fai vincere '}${esc(c.gruppo.per)}</button><a class="btn piccolo" href="${esc(c.url)}" target="_blank" rel="noopener">A grandezza piena</a></span></figcaption></figure>`).join('')}</div>`;
   document.body.appendChild(d); pmDopo();
   const nastro = d.querySelector('.pm-nastro'), i = cs.findIndex(c => c.m.id === qui.m.id);
@@ -188,7 +192,7 @@ const AZIONI_PM = {
     const cs = pmDaFare(id === 'pm:tutto' ? null : id.slice(3)); if (!cs.length) return;
     PM.occupato = id; PM.errore = ''; disegnaDmaster(true);
     try {
-      const voci = cs.map(c => ({ chiave: pmChiave(c.soggetto, c.m.id), nome: c.voce.nome + ' · ' + c.m.nome, tipo: c.voce.tipo, prompt: c.voce.prompt, kind: c.voce.kind, aspect: c.voce.aspect, trasparente: c.voce.trasparente, schizzo: c.voce.schizzo, opzioni: Object.assign({ modello: c.m.id }, c.m.op) }));
+      const voci = cs.map(c => ({ chiave: pmChiave(c.soggetto, c.m.id), nome: c.voce.nome + ' · ' + c.m.nome, tipo: c.voce.tipo, prompt: c.voce.prompt, kind: c.voce.kind, aspect: c.voce.aspect, trasparente: c.voce.trasparente, schizzo: c.voce.schizzo, opzioni: Object.assign({ modello: c.m.id }, pmOp(c.m, c.gruppo.tipo)) }));
       const r = await dmChiama('accoda', { campaign_id: pmCampagna(), voci });
       dmDici(r.accodate + ' messe in coda.'); await pmCarica();
     } catch(e){ PM.errore = String((e && e.message) || e); }
@@ -201,7 +205,7 @@ const AZIONI_PM = {
     finally { PM.occupato = ''; disegnaDmaster(true); }
   },
   pmVince: async v => {
-    const [tipo, modello] = v.split('|'), prima = PM.scelte[tipo], op = Object.assign({ modello }, (pmModello(modello) || {}).op);
+    const [tipo, modello] = v.split('|'), prima = PM.scelte[tipo], m = pmModello(modello), op = Object.assign({ modello }, m ? pmOp(m, tipo) : {});
     PM.scelte[tipo] = op; pmChiudi(); disegnaDmaster(true);
     try { const { error } = await Accesso.sb.from('scelte_immagini').upsert({ tipo, opzioni: op, updated_at: new Date().toISOString() }, { onConflict: 'owner,tipo' }); if (error) throw new Error(error.message); }
     catch(e){ if (prima) PM.scelte[tipo] = prima; else delete PM.scelte[tipo]; PM.errore = 'Scelta non salvata: ' + String((e && e.message) || e); disegnaDmaster(true); }
