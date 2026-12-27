@@ -30,7 +30,21 @@ const Accesso = {
   /* ── il telefono: email e codice ─────────────────────────────────────────── */
   async chiediCodiceEmail(email){
     const {error} = await this.sb.auth.signInWithOtp({email: email.trim(), options:{shouldCreateUser:true, emailRedirectTo: location.href.split('#')[0]}});
-    if (error) throw new Error(error.message.includes('rate') ? 'Troppe richieste: aspetta un minuto e riprova.' : 'Email non mandata: ' + error.message);
+    if (error) throw new Error(this.perchéNoEmail(error));
+    this.segnaEmail();
+  },
+  /* 27/12: «Troppe richieste: aspetta un minuto» era falso. Il servizio email di Supabase ne manda al massimo
+     2 l'ora per tutto il progetto: si dice fino a che ora (stimata dalle email partite da qui), oppure, se è il
+     limite dei secondi fra due richieste, quanti secondi */
+  segnaEmail(){ try { const v = JSON.parse(localStorage.getItem('atm-email-mandate') || '[]').filter(t => Date.now() - t < 3600e3); v.push(Date.now()); localStorage.setItem('atm-email-mandate', JSON.stringify(v.slice(-5))); } catch(e){} },
+  perchéNoEmail(error){
+    const m = String(error.message || ''), sec = m.match(/after (\d+) second/i);
+    if (sec) return 'Aspetta ' + sec[1] + ' secondi e riprova.';
+    if (!(error.status === 429 || /rate/i.test(m) || error.code === 'over_email_send_rate_limit')) return 'Email non mandata: ' + m;
+    let quando = '';
+    try { const v = JSON.parse(localStorage.getItem('atm-email-mandate') || '[]').filter(t => Date.now() - t < 3600e3).sort();
+      if (v.length) quando = new Date(v[0] + 3660e3).toLocaleTimeString('it-IT', {hour:'2-digit', minute:'2-digit'}); } catch(e){}
+    return 'Le email per entrare sono finite per quest\'ora (il servizio ne manda al massimo 2 l\'ora). ' + (quando ? 'Riprova verso le ' + quando + '.' : 'Riprova fra un\'ora al massimo.');
   },
   async verificaCodiceEmail(email, codice){
     const {data, error} = await this.sb.auth.verifyOtp({email: email.trim(), token: String(codice).replace(/\D/g, ''), type:'email'});

@@ -9,7 +9,7 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp
 const leggi = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch(e) { return d; } };
 const scrivi = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) {} };
 const euro = n => (n < .1 ? n.toFixed(3) : n.toFixed(2)).replace('.', ',') + ' $';
-const VERSIONE = '7.19';
+const VERSIONE = '7.20';
 /* 8/11 · l'app si aggiorna da sola (Maurizio: «vedo ancora il quadrato con la doppia finestra»: sul telefono restava la
    versione vecchia anche dopo averla chiusa). Quando torna in primo piano, e ogni 10 minuti, chiede al server quale
    app.js c'è adesso; se è un'altra, ricarica (mai mentre un lavoro AI è in corso) */
@@ -291,19 +291,26 @@ function dimenticaVecchio(){
   casa = null; scrivi('finestre-casa', ''); history.replaceState(null, '', location.pathname + location.hash);
 }
 
+/* 27/12: aperta dall'icona della Home (iPhone), l'app ha un suo spazio: il link dell'email si apre in Safari o in
+   Chrome e lì entra il browser, non l'app. Da qui si entra solo scrivendo il codice */
+const dallaHome = () => !!(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches));
+const COME_EMAIL = () => dallaHome()
+  ? 'Scrivi qui il codice che c\'è nell\'email. <b>Non toccare il link dell\'email</b>: si apre in Safari o in Chrome, entra quello e quest\'app resta fuori.'
+  : 'Premi il link nell\'email su questo telefono, oppure scrivi qui il codice che c\'è dentro.';
+
 /* ── benvenuto: il percorso guidato (entra → la tua casa → aggiungi gli schermi) ── */
 function apriBenvenuto(){
   const passi = ['Entra', 'La tua stanza', 'Gli schermi'], ora = !(account || casaPrivata) ? 0 : (casa && !casaPrivata) ? 1 : 2;
   const testaPassi = `<div class="passi-guida">${passi.map((t, i) => `<span class="${i < ora ? 'fatto' : i === ora ? 'ora' : ''}">${i < ora ? icona('spunta', 14) : i + 1} ${t}</span>`).join('')}</div>`;
   let corpo;
   if (ora === 0) corpo = emailInAttesa
-    ? `<h3>Controlla la posta</h3><p class="nota">Email mandata a <b>${esc(emailInAttesa)}</b>. Premi «Entra» nell'email, oppure scrivi qui il codice che c'è dentro.</p>
+    ? `<h3>Controlla la posta</h3><p class="nota">Email mandata a <b>${esc(emailInAttesa)}</b>. ${COME_EMAIL()}</p>
        <label class="campo"><span>Codice</span><input id="accCodice" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456"></label>
        <button class="btn oro piena" data-fai="accEntra">${icona('spunta', 18)}Entra</button><button class="btn piena" style="margin-top:8px" data-fai="accAltra">Usa un'altra email</button>`
     : `<h3>Benvenuto in DMaster Atmosphere</h3><p class="nota">Hai già fatto l'accesso in DMaster? Lì, in Impostazioni → Account, premi «Entra dal telefono» e inquadra il QR che compare: questo telefono entra nel tuo account, senza email.</p>
        <button class="btn oro piena" data-fai="inquadraInvito">${icona('qr', 18)}Inquadra il QR di DMaster</button>
        <details class="altra-via"><summary>Non hai DMaster qui? Entra con l'email</summary>
-         <p class="nota">Ti arriva un'email: aprila su questo telefono e premi «Entra», oppure scrivi qui il codice che c'è dentro. È lo stesso account di DMaster.</p>
+         <p class="nota">Ti arriva un'email con un codice. ${COME_EMAIL()} È lo stesso account di DMaster.</p>
          <label class="campo"><span>Email</span><input id="accEmail" type="email" autocomplete="email" inputmode="email" placeholder="nome@esempio.it" value="${esc(leggi('atm-email', ''))}"></label>
          <button class="btn piena" data-fai="accCodiceEmail">${icona('posta', 18)}Mandami il codice</button></details>
        ${casa ? '<button class="btn piena" style="margin-top:8px" data-fai="benvenutoDopo">Più tardi</button>' : ''}`;
@@ -3666,7 +3673,7 @@ const AZIONI = {
   accCodiceEmail: async () => {
     const email = ($('#accEmail') || {}).value || '';
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())){ avviso('Scrivi un\'email valida.', true); return; }
-    try { await Accesso.chiediCodiceEmail(email); scrivi('atm-email', email.trim()); emailInAttesa = email.trim(); scrivi('atm-email-attesa', emailInAttesa); disegnaImpostazioni(); avviso('Codice mandato: guarda la posta'); }
+    try { await Accesso.chiediCodiceEmail(email); scrivi('atm-email', email.trim()); emailInAttesa = email.trim(); scrivi('atm-email-attesa', emailInAttesa); if (foglioAperto === 'benvenuto') apriBenvenuto(); else disegnaImpostazioni(); avviso('Codice mandato: guarda la posta'); }
     catch(e) { avviso(e.message, true); }
   },
   accEntra: async () => {
