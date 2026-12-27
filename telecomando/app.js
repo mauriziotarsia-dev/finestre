@@ -9,7 +9,7 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp
 const leggi = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch(e) { return d; } };
 const scrivi = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) {} };
 const euro = n => (n < .1 ? n.toFixed(3) : n.toFixed(2)).replace('.', ',') + ' $';
-const VERSIONE = '7.20';
+const VERSIONE = '7.21';
 /* 8/11 · l'app si aggiorna da sola (Maurizio: «vedo ancora il quadrato con la doppia finestra»: sul telefono restava la
    versione vecchia anche dopo averla chiusa). Quando torna in primo piano, e ogni 10 minuti, chiede al server quale
    app.js c'è adesso; se è un'altra, ricarica (mai mentre un lavoro AI è in corso) */
@@ -294,26 +294,27 @@ function dimenticaVecchio(){
 /* 27/12: aperta dall'icona della Home (iPhone), l'app ha un suo spazio: il link dell'email si apre in Safari o in
    Chrome e lì entra il browser, non l'app. Da qui si entra solo scrivendo il codice */
 const dallaHome = () => !!(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches));
-const COME_EMAIL = () => dallaHome()
-  ? 'Scrivi qui il codice che c\'è nell\'email. <b>Non toccare il link dell\'email</b>: si apre in Safari o in Chrome, entra quello e quest\'app resta fuori.'
-  : 'Premi il link nell\'email su questo telefono, oppure scrivi qui il codice che c\'è dentro.';
 
 /* ── benvenuto: il percorso guidato (entra → la tua casa → aggiungi gli schermi) ── */
 function apriBenvenuto(){
   const passi = ['Entra', 'La tua stanza', 'Gli schermi'], ora = !(account || casaPrivata) ? 0 : (casa && !casaPrivata) ? 1 : 2;
   const testaPassi = `<div class="passi-guida">${passi.map((t, i) => `<span class="${i < ora ? 'fatto' : i === ora ? 'ora' : ''}">${i < ora ? icona('spunta', 14) : i + 1} ${t}</span>`).join('')}</div>`;
   let corpo;
-  if (ora === 0) corpo = emailInAttesa
-    ? `<h3>Controlla la posta</h3><p class="nota">Email mandata a <b>${esc(emailInAttesa)}</b>. ${COME_EMAIL()}</p>
-       <label class="campo"><span>Codice</span><input id="accCodice" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456"></label>
-       <button class="btn oro piena" data-fai="accEntra">${icona('spunta', 18)}Entra</button><button class="btn piena" style="margin-top:8px" data-fai="accAltra">Usa un'altra email</button>`
-    : `<h3>Benvenuto in DMaster Atmosphere</h3><p class="nota">Hai già fatto l'accesso in DMaster? Lì, in Impostazioni → Account, premi «Entra dal telefono» e inquadra il QR che compare: questo telefono entra nel tuo account, senza email.</p>
+  /* 27/12, Maurizio: «Dovrei vedere già dove inserire il codice». Email e codice stanno nello stesso modulo, sempre
+     visibili: chi ha già il codice (anche chiesto da un'altra parte) lo scrive senza chiedere un'altra email */
+  if (ora === 0){
+    const emailNota = leggi('atm-email', '') || emailInAttesa;
+    corpo = `<h3>Benvenuto in DMaster Atmosphere</h3><p class="nota">Hai già fatto l'accesso in DMaster? Lì, in Impostazioni → Account, premi «Entra dal telefono» e inquadra il QR che compare: questo telefono entra nel tuo account, senza email.</p>
        <button class="btn oro piena" data-fai="inquadraInvito">${icona('qr', 18)}Inquadra il QR di DMaster</button>
-       <details class="altra-via"><summary>Non hai DMaster qui? Entra con l'email</summary>
-         <p class="nota">Ti arriva un'email con un codice. ${COME_EMAIL()} È lo stesso account di DMaster.</p>
-         <label class="campo"><span>Email</span><input id="accEmail" type="email" autocomplete="email" inputmode="email" placeholder="nome@esempio.it" value="${esc(leggi('atm-email', ''))}"></label>
-         <button class="btn piena" data-fai="accCodiceEmail">${icona('posta', 18)}Mandami il codice</button></details>
+       <details class="altra-via"${emailNota ? ' open' : ''}><summary>Non hai DMaster qui? Entra con l'email</summary>
+         <p class="nota"><b>1.</b> Scrivi la tua email e premi «Mandami il codice». <b>2.</b> Ti arriva un'email con un codice: scrivilo qui sotto e premi «Entra». ${dallaHome() ? '<b>Non toccare il link dell\'email</b>: si apre in Safari o in Chrome, entra quello e quest\'app resta fuori.' : 'Se apri l\'email su questo telefono va bene anche il suo link.'} È lo stesso account di DMaster.</p>
+         <label class="campo"><span>Email</span><input id="accEmail" type="email" autocomplete="email" inputmode="email" placeholder="nome@esempio.it" value="${esc(emailInAttesa || leggi('atm-email', ''))}"></label>
+         <button class="btn piena" data-fai="accCodiceEmail">${icona('posta', 18)}Mandami il codice</button>
+         ${emailInAttesa ? `<p class="nota" style="color:var(--ok)">Email mandata a <b>${esc(emailInAttesa)}</b>: guarda la posta e scrivi qui il codice.</p>` : ''}
+         <label class="campo"><span>Codice dall'email</span><input id="accCodice" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456"></label>
+         <button class="btn oro piena" data-fai="accEntra">${icona('spunta', 18)}Entra</button></details>
        ${casa ? '<button class="btn piena" style="margin-top:8px" data-fai="benvenutoDopo">Più tardi</button>' : ''}`;
+  }
   else if (ora === 1) corpo = `<h3>La tua stanza</h3><p class="nota">Le finestre di questa stanza usano ancora il vecchio link: chi ce l'ha le comanda e vede le immagini. Collegale al tuo account: copio le immagini nella parte privata (meglio col Wi-Fi), e da lì le vede solo chi aggiungi tu. Le finestre continuano a funzionare intanto.</p>
        <button class="btn oro piena" data-fai="accReclama">${icona('chiave', 18)}Collega la stanza al mio account</button><div id="lavoroFoglio"></div>`;
   else corpo = `<h3>Gli schermi della stanza</h3><p class="nota">Ogni schermo (finestre, TV) mostra un QR la prima volta che si accende. Inquadralo e conferma: una volta per schermo, poi resta.</p>
@@ -3673,12 +3674,14 @@ const AZIONI = {
   accCodiceEmail: async () => {
     const email = ($('#accEmail') || {}).value || '';
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())){ avviso('Scrivi un\'email valida.', true); return; }
-    try { await Accesso.chiediCodiceEmail(email); scrivi('atm-email', email.trim()); emailInAttesa = email.trim(); scrivi('atm-email-attesa', emailInAttesa); if (foglioAperto === 'benvenuto') apriBenvenuto(); else disegnaImpostazioni(); avviso('Codice mandato: guarda la posta'); }
+    try { await Accesso.chiediCodiceEmail(email); scrivi('atm-email', email.trim()); emailInAttesa = email.trim(); scrivi('atm-email-attesa', emailInAttesa); /* nel foglio la riga verde basta: l'avviso in basso copriva il campo del codice */ if (foglioAperto === 'benvenuto'){ apriBenvenuto(); setTimeout(() => { const c = $('#accCodice'); if (c) c.focus(); }, 50); } else { disegnaImpostazioni(); avviso('Codice mandato: guarda la posta'); } }
     catch(e) { avviso(e.message, true); }
   },
   accEntra: async () => {
-    const cod = ($('#accCodice') || {}).value || '';
-    try { await Accesso.verificaCodiceEmail(emailInAttesa, cod); emailInAttesa = ''; scrivi('atm-email-attesa', ''); avviso('Sei dentro'); chiudiFoglio(); scrivi('atm-benvenuto-visto', false); await avviaAccesso(); if (account && casaPrivata && foglioAperto !== 'conferma') apriBenvenuto(); }
+    const cod = ($('#accCodice') || {}).value || '', email = ((($('#accEmail') || {}).value) || emailInAttesa || '').trim();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){ avviso('Scrivi prima la tua email, quella a cui è arrivato il codice.', true); return; }
+    if (String(cod).replace(/\D/g, '').length < 6){ avviso('Scrivi il codice che c\'è nell\'email.', true); return; }
+    try { await Accesso.verificaCodiceEmail(email, cod); scrivi('atm-email', email); emailInAttesa = ''; scrivi('atm-email-attesa', ''); avviso('Sei dentro'); chiudiFoglio(); scrivi('atm-benvenuto-visto', false); await avviaAccesso(); if (account && casaPrivata && foglioAperto !== 'conferma') apriBenvenuto(); }
     catch(e) { avviso(e.message, true); }
   },
   accAltra: () => { emailInAttesa = ''; scrivi('atm-email-attesa', ''); if (foglioAperto === 'benvenuto') apriBenvenuto(); else disegnaImpostazioni(); },
